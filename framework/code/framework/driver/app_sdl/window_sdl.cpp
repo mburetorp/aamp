@@ -435,8 +435,8 @@ void* FWindow_SDL::GetOSHandle()
 {
 #if defined F_PLATFORM_WINDOWS
 	return SDL_GetPointerProperty(SDL_GetWindowProperties(m_pSDLWindow), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
-#elif defined F_PLATFORM_OSX
-	return (__bridge NSWindow*)SDL_GetPointerProperty(SDL_GetWindowProperties(m_pSDLWindow), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
+#elif defined(__APPLE__)
+	return SDL_GetPointerProperty(SDL_GetWindowProperties(m_pSDLWindow), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
 #elif defined F_PLATFORM_LINUX || defined F_PLATFORM_FREEBSD
 	if (SDL_strcmp(SDL_GetCurrentVideoDriver(), "x11") == 0)
 	{

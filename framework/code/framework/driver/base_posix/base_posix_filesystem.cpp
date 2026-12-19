@@ -250,7 +250,11 @@ bool FFileSystem::GetFileInfo(const FString& Filename, FFileInfo& rInfo)
 #if defined F_PLATFORM_OSX
 	rInfo.m_ModifiedTime = uint64(Stat.st_mtimespec.tv_sec) * 1000000000ull + uint64(Stat.st_mtimespec.tv_nsec);
 #else
+#if defined(__APPLE__)
+	rInfo.m_ModifiedTime = uint64(Stat.st_mtimespec.tv_sec) * 1000000000ull + uint64(Stat.st_mtimespec.tv_nsec);
+#else
 	rInfo.m_ModifiedTime = uint64(Stat.st_mtim.tv_sec) * 1000000000ull + uint64(Stat.st_mtim.tv_nsec);
+#endif
 #endif
 
 	const uint64 aChangeData[] = { uint64(rInfo.m_Type), rInfo.m_ModifiedTime, uint64(rInfo.m_Size) };

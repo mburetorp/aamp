@@ -275,6 +275,8 @@ int main(int nArgs, const char** ppArgs)
 	rSystemInfo.m_PlatformString += "Linux";
 #elif defined F_PLATFORM_FREEBSD
 	rSystemInfo.m_PlatformString += "FreeBSD";
+#elif defined F_PLATFORM_OSX
+	rSystemInfo.m_PlatformString += "macOS";
 #else
 	F_BREAKPOINT;
 #endif

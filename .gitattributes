@@ -3,3 +3,6 @@
 **.bat text eol=crlf
 **.txt text eol=crlf
 ** text eol=lf
+
+# Preserve macOS screenshot binary data
+docs/screenshots/*.png -text -diff -merge

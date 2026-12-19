@@ -6,6 +6,10 @@
 
 #include "gpu_context.h"
 #include "gpu_thread.h"
+#if defined(F_PLATFORM_OSX)
+#include <pthread.h>
+#include <cstdlib>
+#endif
 
 // ----------------------------------------------------------------
 // Function:	~FGpuThread
@@ -85,6 +89,10 @@ void FGpuThread::VirtualEntry()
 // ----------------------------------------------------------------
 void FGpuThread::Create()
 {
+#if defined(F_PLATFORM_OSX)
+	// AAMP_DARWIN_SYNC_GPU: Cocoa presentation must run on the main thread.
+	return;
+#endif
 	FThread::Create("GPU Dispatch");
 }
 
@@ -94,6 +102,16 @@ void FGpuThread::Create()
 // ----------------------------------------------------------------
 void FGpuThread::Submit(FGpuContext* pContext, FGpuCommandBufferDesc* pCommandBufferDesc)
 {
+#if defined(F_PLATFORM_OSX)
+	if (!pthread_main_np()) std::abort();
+	if (pContext && pCommandBufferDesc)
+	{
+		pContext->Activate();
+		pContext->Dispatch(*pCommandBufferDesc);
+		pContext->Deactivate();
+	}
+	return;
+#endif
 	F_ASSERT(!IsTerminating());
 	F_ASSERT((pContext && pCommandBufferDesc) || (!pContext && !pCommandBufferDesc));
 
@@ -114,6 +132,9 @@ void FGpuThread::Submit(FGpuContext* pContext, FGpuCommandBufferDesc* pCommandBu
 // ----------------------------------------------------------------
 void FGpuThread::Wait()
 {
+#if defined(F_PLATFORM_OSX)
+	return;
+#endif
 	m_QueueMutex.Lock();
 
 	// Loops since a spurious wakeup can return before the queue is empty
@@ -129,6 +150,9 @@ void FGpuThread::Wait()
 // ----------------------------------------------------------------
 void FGpuThread::Terminate()
 {
+#if defined(F_PLATFORM_OSX)
+	return;
+#endif
 	FThread::Terminate(false);
 
 	// Wake thread

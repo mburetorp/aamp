@@ -12,6 +12,9 @@
 #include <ctime>
 #include <sys/signal.h>
 #include <unistd.h>
+#if defined(__APPLE__)
+#include <mach/mach.h>
+#endif
 #if defined F_PLATFORM_FREEBSD
 #	include <libutil.h>
 #	include <sys/user.h>
@@ -110,6 +113,14 @@ static int GetPrivateMemoryUsageKB()
 
 	std::free(pEntries);
 	return int(nPrivatePages * PageSize / 1024);
+}
+#elif defined(__APPLE__)
+static int GetPrivateMemoryUsageKB()
+{
+    task_vm_info_data_t info{};
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count) != KERN_SUCCESS) return -1;
+    return int(info.phys_footprint / 1024);
 }
 #endif
 

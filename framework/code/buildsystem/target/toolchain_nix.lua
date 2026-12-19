@@ -43,6 +43,23 @@ function Target:Execute()
 		self.settings.cc.defines:Add("F_PLATFORM_FREEBSD=1")
 		self.settings.cc.includes:Add("/usr/local/include/")
 		self.settings.link.libpath:Add("/usr/local/lib/")
+	elseif platform == "macosx" then
+		self.settings.cc.defines:Add("F_PLATFORM_POSIX=1")
+		self.settings.cc.defines:Add("F_PLATFORM_OSX=1")
+		-- Darwin pkg-config integration
+		local pc = assert(io.popen("pkg-config --cflags --libs sdl3 freetype2 vulkan"))
+		local flags = pc:read("*a")
+		assert(pc:close(), "Missing macOS pkg-config dependencies")
+		for flag in flags:gmatch("%S+") do
+			local prefix, value = flag:sub(1,2), flag:sub(3)
+			if prefix == "-I" then self.settings.cc.includes:Add(value)
+			elseif prefix == "-L" then self.settings.link.libpath:Add(value)
+			elseif prefix == "-l" then self.settings.link.libs:Add(value)
+			else self.settings.link.flags:Add(flag) end
+		end
+		self.settings.link.flags:Add("-framework CoreAudio")
+		self.settings.link.flags:Add("-framework AudioToolbox")
+		self.settings.link.flags:Add("-framework CoreFoundation")
 	elseif platform == "linux" then
 		self.settings.cc.defines:Add("F_PLATFORM_POSIX=1")
 		self.settings.cc.defines:Add("F_PLATFORM_LINUX=1")
@@ -86,7 +103,7 @@ function Target:Execute()
 		self.settings.cc.defines:Add("F_CPU_ENDIAN_LITTLE=1")
 		self.settings.cc.defines:Add("F_CPU_FEATURE_64BIT=1")
 		self.settings.cc.defines:Add("_FILE_OFFSET_BITS=64")
-		self.settings.cc.flags:Add("-march=native") -- not useful for shipping but works in development
+		self.settings.cc.flags:Add("-march=armv8-a") -- not useful for shipping but works in development
 	else
 		error("unsupported architecture '" .. arch .. "'")
 	end

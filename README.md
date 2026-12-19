@@ -109,3 +109,54 @@ aamp is released under the Mozilla Public License 2.0. See [LICENSE](LICENSE). T
 ## Author
 
 **Marcus Buretorp** - [GitHub](https://github.com/mburetorp), [LinkedIn](https://www.linkedin.com/in/marcus-buretorp-163494b)
+
+## macOS port by Retroniks
+
+AAMP 3.0.0 is available as a native Universal 2 macOS application (Intel x86-64 with SSE4.2 and Apple Silicon ARM64). Tested on a Mac Pro 5,1 and Mac Studio M1 Max. OpenGL and CoreAudio are supported. Required third-party dynamic libraries are included; Homebrew is not required for playback.
+
+### Installation and first launch
+
+Extract the release ZIP and move AAMP.app to Applications. Open it normally. The app is ad-hoc signed, not Developer ID signed or notarized. If Gatekeeper blocks it, use System Settings > Privacy & Security > Open Anyway after attempting to open it. Only approve software from a source you trust.
+
+The original project and its license remain unchanged in attribution. This macOS port is based on upstream commit `24619027881c801dd66f4d7091056d6520a7ca50`. Third-party redistribution notices are included in the release archive. Other macOS versions and hardware have not been independently validated.
+
+![AAMP aamp-macos-intel.png](docs/screenshots/aamp-macos-intel.png)
+
+
+![AAMP on Apple Silicon](docs/screenshots/aamp-macos-arm64.png)
+
+
+### Building the macOS port
+
+Install Xcode Command Line Tools, Homebrew, Python 3 and pkg-config. Install dependencies with `brew install sdl3 freetype vulkan-loader vulkan-headers pkg-config`.
+
+Build the author's BAM fork (commit `5bcd97390bd653ba8a12109cbc64a23c7d3463cf`) with `bash make_unix.sh`. Use the resulting BAM executable from the AAMP checkout:
+
+- Intel: `bam target=nix config=release unit=gui option=arch:sse4`
+- Apple Silicon: `bam target=nix config=release unit=gui`
+
+Adapt the Homebrew paths in `framework/code/buildsystem/target/toolchain_nix.lua` to the host using `pkg-config --cflags --libs sdl3 freetype2 vulkan`. Run `.bam/nix/release/exe/aamp` from the repository root. These are development build instructions, not a complete Universal 2 packaging recipe.
+
+### macOS build prerequisites
+
+Install Xcode Command Line Tools, Homebrew, pkg-config, SDL3, FreeType, Vulkan headers and loader. Build BAM from https://github.com/mburetorp/bam (commit `5bcd97390bd653ba8a12109cbc64a23c7d3463cf`) using `make_unix.sh`.
+
+From the AAMP repository root, with BAM on PATH:
+
+```sh
+brew install pkg-config sdl3 freetype vulkan-headers vulkan-loader
+# Intel (SSE4.2)
+bam target=nix config=release unit=gui option=arch:sse4
+# Apple Silicon
+bam target=nix config=release unit=gui
+```
+
+This software is based in part on the work of the FreeType Team.
+
+### macOS bundle metadata
+
+After assembling an existing Universal 2 `AAMP.app` and signing its nested binaries, run `script/macos-bundle-metadata.sh /path/to/AAMP.app` before creating the release ZIP. This installs the original AAMP icon, sets the 3.0.0 bundle version and refreshes the ad-hoc bundle signature without rebuilding the executable.
+
+### macOS build
+
+See [macOS build notes](docs/macos-build.md).
