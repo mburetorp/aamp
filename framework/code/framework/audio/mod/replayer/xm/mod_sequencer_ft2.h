@@ -23,7 +23,7 @@ public:
 
 	// Creates a Fast Tracker II channel
 	virtual FModuleChannel* CreateChannel() override;
-	// Keeps the channels for ProcessVirtualChannels
+	// Collect one virtual channel per song channel in index order
 	virtual void CollectVirtualChannels(const FArray<FModuleChannel*>& Channels, FArray<FModuleVirtualChannel*>& rVirtualChannels) override;
 
 	// Starts a new order at the shared break row and drops a repeat on a row that breaks

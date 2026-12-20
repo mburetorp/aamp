@@ -42,7 +42,6 @@ static FUniquePtr<FModuleSong> FModSectionsTestLoadSong()
 		Bytes[F_MOD_SECTIONS_TEST_ORDERS + iOrder] = uint8(iOrder);
 	FMemory::Copy(&Bytes[F_MOD_SECTIONS_TEST_PATTERNS - 4], "M.K.", 4);
 
-	// Every order jumps to order 01, which ends a section at its second entry. E61 leaves a loop count running from order 00
 	FModSectionsTestSetEffect(Bytes, 0, 0, 0, 0x0B, 0x01);
 	FModSectionsTestSetEffect(Bytes, 0, 0, 1, 0x0E, 0x61);
 	FModSectionsTestSetEffect(Bytes, 1, 1, 0, 0x0B, 0x01);

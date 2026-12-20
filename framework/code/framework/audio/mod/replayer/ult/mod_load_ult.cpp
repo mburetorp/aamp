@@ -192,7 +192,7 @@ static uint32 ULT_ReadTrack(const ULT_File& File, uint32 Pos, const int Version,
 		const bool bRepeat = File.Read8(Pos) == ULT_REPEAT;
 		const uint32 Size = bRepeat ? 7 : FModuleSong_UT::CELL_SIZE;
 
-		// Loader of Ultra Tracker reads the stack past the buffer, which aamp reads as zeros
+		// Use zeros where Ultra Tracker reads stack data beyond the buffer
 		if (Pos + Size - Start > ULT_PATTERN_READ_SIZE)
 			bLong = true;
 

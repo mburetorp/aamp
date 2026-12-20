@@ -1200,7 +1200,7 @@ void FModuleChannel_FT2::InitEffects(FModuleState* pState, int NotePeriod)
 				break;
 
 			case EFFECT_SET_SPEED:
-				// F00 sets speed 0, which ends the song
+				// F00 ends the song by setting speed to 0
 				if (EffectParam <= 0x1F)
 					pState->SetSpeed(EffectParam);
 				else
@@ -1537,7 +1537,7 @@ void FModuleChannel_FT2::DoNoteDelay(FModuleState* pState, int Delay)
 	}
 	else if (VolumeColumn >> 4 == VOLCOL_SET_PANNING_POSITION)
 	{
-		// FT2 bug: without an instrument number or a panning envelope the mixer does not hear the panning of a key-off note until the next note or panning slide, so aamp drops it
+		// FT2 ignores key-off panning without an instrument number or panning envelope until the next note or panning slide
 		const FModuleInstrument_FT2* pInstrument = GetActiveInstrument();
 		if (!IsKeyOffNote() || m_Note.m_iInstrument != -1 || (pInstrument != nullptr && pInstrument->HasPanningEnvelope()))
 			SetPanning((VolumeColumn & 0xF) << 4);

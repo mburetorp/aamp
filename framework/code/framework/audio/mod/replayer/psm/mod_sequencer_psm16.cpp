@@ -229,7 +229,7 @@ bool FModuleSequencer_PSM16::EnterOrder()
 	if (m_bOrderWrapped)
 		m_iOrder = 0;
 
-	// MASI reads past the order list, which ends the song here
+	// End the song when MASI would read past the order list
 	if (iOrder >= pSong->GetNumOrders())
 	{
 		m_bEnded = true;

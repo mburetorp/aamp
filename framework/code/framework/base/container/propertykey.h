@@ -86,7 +86,7 @@ public:
 
 	// Returns a key for an unnamed property map entry, the index formatted as a string
 	static FStringKey GenerateSequential(int Index);
-	// Compares two strings by their uppercased characters, which keeps the order uppercase keys had
+	// Compare keys in uppercase to preserve the original sort order
 	static int CompareKeys(const FStringView& Key0, const FStringView& Key1);
 
 	// Returns true if the strings are equal when case is ignored, which FString::operator == would otherwise compare with case

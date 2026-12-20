@@ -210,7 +210,7 @@ void FModuleChannel_PSM16::SendPeriod(uint16 Period)
 
 // ----------------------------------------------------------------
 // Function:	StartVoice
-// Description:	MASI plays a missing sample from the memory at address 0, which aamp cannot, so the voice stops
+// Description:	Stop the voice for missing samples instead of reading from address 0 like MASI
 // ----------------------------------------------------------------
 void FModuleChannel_PSM16::StartVoice()
 {

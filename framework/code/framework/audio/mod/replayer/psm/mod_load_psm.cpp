@@ -412,7 +412,7 @@ static void PSM_LoadSample(const uint8 Type, const uint32 Length, const uint32 R
 
 	if (Type & PSM_SAMPLE_TYPE_LOOP && Length > 0)
 	{
-		// Loop that ends past the data loops there in MASI with the bytes after the sample, which aamp ends at the data
+		// Clamp the loop to the sample length because MASI can play past the sample data
 		const uint32 LoopStart = RepeatStart > 0 ? RepeatStart - 1 : 0;
 		const uint32 LoopEnd = FMin(RepeatEnd > 0 ? RepeatEnd - 1 : 0, Length);
 

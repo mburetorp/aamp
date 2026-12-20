@@ -26,7 +26,7 @@ public:
 
 	// Creates an Ultra Tracker channel
 	virtual FModuleChannel* CreateChannel() override;
-	// Keeps the channels for the GUS driver
+	// Collect one virtual channel per song channel in index order
 	virtual void CollectVirtualChannels(const FArray<FModuleChannel*>& Channels, FArray<FModuleVirtualChannel*>& rVirtualChannels) override;
 
 	// Starts the song at speed 6 and 125 BPM

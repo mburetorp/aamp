@@ -77,7 +77,7 @@ public:
 
 	// Creates a MASI channel
 	virtual FModuleChannel* CreateChannel() override;
-	// Keeps the channels to update from their voices
+	// Collect one virtual channel per song channel in index order
 	virtual void CollectVirtualChannels(const FArray<FModuleChannel*>& Channels, FArray<FModuleVirtualChannel*>& rVirtualChannels) override;
 
 	// Runs the script of the sub song of the order up to the first play op and goes on at the order from there

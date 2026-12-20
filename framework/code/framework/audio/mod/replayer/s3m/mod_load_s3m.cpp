@@ -592,8 +592,7 @@ static void S3M_SetInitialPanning(const uint8 aChannelSettings[32], const uint8 
 // ----------------------------------------------------------------
 static float32 S3M_GetAdlibGain(const uint8 HeaderMasterVolume)
 {
-	// ST3 scales the samples by the master volume but not the AdLib channels, while aamp plays the samples at the same level
-	// Gain keeps the balance of DOS ST3 on the SB, where a sample on one side of a stereo song plays at twice the level of a centred one in aamp
+	// Adjust AdLib gain because ST3 applies master volume only to samples
 	const bool bStereo = (HeaderMasterVolume & S3M_MASTERVOLUME_STEREO) != 0;
 	int MasterVolume = HeaderMasterVolume & 127;
 
@@ -608,6 +607,7 @@ static float32 S3M_GetAdlibGain(const uint8 HeaderMasterVolume)
 		MasterVolume = 0x30;
 	}
 
+	// Double stereo gain to match the level of hard-panned samples on the Sound Blaster in ST3
 	return (bStereo ? 188.0f : 94.0f) / float32(FClamp(MasterVolume, 16, 127));
 }
 

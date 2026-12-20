@@ -683,7 +683,7 @@ bool FModuleChannel_UT::HasExtended(const uint8 Command) const
 
 // ----------------------------------------------------------------
 // Function:	GetNotePeriod
-// Description:	Ultra Tracker reads the memory around the table for a note past it, aamp reads period 0
+// Description:	Return period 0 for notes outside the table to avoid reading past it like Ultra Tracker
 // ----------------------------------------------------------------
 uint16 FModuleChannel_UT::GetNotePeriod(const int Note) const
 {
@@ -695,7 +695,7 @@ uint16 FModuleChannel_UT::GetNotePeriod(const int Note) const
 
 // ----------------------------------------------------------------
 // Function:	SetPeriodFrequency
-// Description:	Ultra Tracker divides by zero for period 0, which aamp ignores
+// Description:	Keep the current frequency when the period is zero to avoid division by zero
 // ----------------------------------------------------------------
 void FModuleChannel_UT::SetPeriodFrequency(const uint16 Period)
 {
