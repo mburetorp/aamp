@@ -27,7 +27,7 @@ public:
 
 	// Replaces buttons with one per section and hides the widget when there are none
 	void SetSections(const FModuleSections& Sections);
-	// Highlights playing section when it changes, which leaves a clicked section highlighted until the player reaches it
+	// Keep the clicked section highlighted until playback changes sections
 	void SetPlayingSection(int iSection);
 	// Returns the playing section or -1
 	int GetPlayingSection() const { return m_iPlayingSection; }
