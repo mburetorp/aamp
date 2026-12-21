@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleChannel_FT2
-// Description:	Fast Tracker II emulation
+// Description:	Fasttracker II channel
 // ----------------------------------------------------------------
 class FModuleChannel_FT2 : public FModuleChannel
 {
@@ -39,7 +39,7 @@ public:
 	enum
 	{
 		FLAG_LINEAR_FREQUENCY_TABLE			= F_BIT(0),	// Linear period scale, if not set Amiga scale is assumed
-		FLAG_NO_PANNING_RESET				= F_BIT(1)	// Used when playing .MOD with Fast Tracker II emulation
+		FLAG_NO_PANNING_RESET				= F_BIT(1)	// Used when playing .MOD with Fasttracker II emulation
 	};
 
 	// Volume column effects
@@ -117,11 +117,11 @@ public:
 
 	// Called every time a new pattern is played
 	virtual void ResetPattern(FModuleState*) override { }
-	// Returns the pattern loop start row and count, 0 when no loop runs. A count of 0 is the last pass
+	// Returns the encoded loop state or 0 outside a loop
 	virtual uint32 GetPatternLoopState() const override { return m_PatternRepeatCount >= 0 ? uint32(m_PatternRepeatStart) << 16 | uint32(m_PatternRepeatCount + 1) : 0; }
-	// Reads the event of the channel on a row
+	// Read the row event
 	virtual void ProcessRow(FModuleState* pState, const FModuleNote& Note) override;
-	// Runs the effects on the ticks after tick 0
+	// Run the effects on the ticks after tick 0
 	virtual void ProcessEffects(FModuleState* pState) override;
 
 	// Compute final volume including the global volume
@@ -133,28 +133,28 @@ public:
 	void LatchMixerGlobalVolume(bool bGlobalVolumeChanged);
 
 private:
-	// Triggers a note and returns the note period
+	// Trigger a note and return the note period
 	int HandleNewNote(int NoteNumber, bool bTonePorta);
 	// Start the last note again for E90, E9x and Rxy
 	void RetrigNote();
 
-	// Envelopes, Fade Out, Vibrato
+	// Update instrument effects
 	void ProcessInstrument(const FModuleState* pState);
-	// Updates the instrument auto vibrato
+	// Update the instrument auto vibrato
 	void ProcessInstrumentVibrato();
 
 	// Returns the period with all modifiers applied
 	int ComputeFinalPeriod() const;
 	// Returns the period of a note at a finetune
 	int ComputeNotePeriod(int Note, int FineTune) const;
-	// Period of an FT2 note table index
+	// Returns the FT2 note period
 	int ComputeTonePeriod(int Tone) const;
 	// Snap period to the note table and raise it by the arpeggio note
 	int ComputeArpeggioPeriod(int Period, int Note) const;
 
-	// Clears the vibrato or arpeggio of the previous row
+	// Clear the previous row vibrato or arpeggio
 	void ResetPeriodAdd();
-	// Resets the volume, envelopes and auto vibrato
+	// Reset the volume, envelopes and auto vibrato
 	void ResetInstrument();
 	// Retrig effect waveforms, envelopes, fade out and auto vibrato
 	void RetrigEnvelopeVibrato();
@@ -162,76 +162,76 @@ private:
 	void RetrigVolume();
 	// Set the volume and drop the tremolo volume
 	void SetVolume(int Volume);
-	// Raises the period, which lowers the pitch
+	// Raise the period to lower pitch
 	void RaisePeriod(int Delta);
-	// Lowers the period, which raises the pitch
+	// Lower the period to raise pitch
 	void LowerPeriod(int Delta);
 
-	// Runs the effects on tick 0
+	// Run the effects on tick 0
 	void InitEffects(FModuleState* pState, int NotePeriod);
-	// Tick 0 of a delayed note
+	// Start a delayed note
 	void InitNoteDelay(const FModuleState* pState);
-	// Stores the volume slide speed
+	// Store the volume slide speed
 	void InitVolumeSlide(int8 UpSpeed, int8 DownSpeed);
-	// Slides the volume
+	// Slide the volume
 	void UpdateVolumeSlide();
-	// Stores the global volume slide speed
+	// Store the global volume slide speed
 	void InitGlobalVolumeSlide(int8 UpSpeed, int8 DownSpeed);
-	// Slides the global volume
+	// Slide the global volume
 	void UpdateGlobalVolumeSlide(FModuleState* pState);
-	// Stores the panning slide speed
+	// Store the panning slide speed
 	void InitPanSlide(int8 RightSpeed, int8 LeftSpeed);
-	// Slides the panning
+	// Slide the panning
 	void UpdatePanSlide();
-	// Stores the portamento up speed
+	// Store the portamento up speed
 	void InitPortaUp(uint8 Speed);
-	// Slides the pitch up
+	// Slide the pitch up
 	void UpdatePortaUp();
-	// Stores the portamento down speed
+	// Store the portamento down speed
 	void InitPortaDown(uint8 Speed);
-	// Slides the pitch down
+	// Slide the pitch down
 	void UpdatePortaDown();
-	// Stores the tone portamento target and speed
+	// Store the tone portamento target and speed
 	void InitTonePorta(int NotePeriod, int Speed);
-	// Slides the period to the target
+	// Slide the period to the target
 	void UpdateTonePorta();
-	// Slides the pitch up once
+	// Slide the pitch up once
 	void DoFinePortaUp(uint8 Speed);
-	// Slides the pitch down once
+	// Slide the pitch down once
 	void DoFinePortaDown(uint8 Speed);
-	// Slides the pitch up once in finer steps
+	// Slide the pitch up once in finer steps
 	void DoExtraFinePortaUp(uint8 Speed);
-	// Slides the pitch down once in finer steps
+	// Slide the pitch down once in finer steps
 	void DoExtraFinePortaDown(uint8 Speed);
-	// Sets the volume to 0 on the delay tick
+	// Set volume to 0 on the delay tick
 	void DoNoteCut(int Delay, int CurrentTick);
 	// Release the sustain and cut the volume when there is no volume envelope
 	void KeyOff();
 	// Trigger the delayed note on the delay tick
 	void DoNoteDelay(FModuleState* pState, int Delay);
-	// Slides the volume once
+	// Slide the volume once
 	void DoFineVolumeSlide(int8 Speed);
-	// Plays the note and the two notes of the parameter in turn
+	// Cycle through the base note and two arpeggio notes
 	void DoArpeggio(FModuleState* pState);
-	// Stores the vibrato speed and depth
+	// Store the vibrato speed and depth
 	void InitVibrato(uint8 Speed, uint8 Depth);
-	// Moves the period by the vibrato wave
+	// Apply vibrato to the period
 	void UpdateVibrato();
-	// Stores the tremolo speed and depth
+	// Store the tremolo speed and depth
 	void InitTremolo(uint8 Speed, uint8 Depth);
-	// Moves the volume by the tremolo wave
+	// Apply tremolo to the volume
 	void UpdateTremolo();
-	// Starts the note at the offset
+	// Start the note at the offset
 	void DoSampleOffset(int SampleOffset);
-	// Stores the multi retrig volume change and rate
+	// Store the multi retrig volume change and rate
 	void InitMultiRetrig(uint8 Vol, uint8 Rate);
-	// Triggers the note again and changes the volume
+	// Trigger the note again and change the volume
 	void UpdateMultiRetrig();
-	// Stores the tremor on and off time
+	// Store the tremor on and off time
 	void InitTremor(uint8 OnTime, uint8 OffTime);
-	// Turns the volume on and off
+	// Turn the volume on and off
 	void UpdateTremor();
-	// Sets the loop start or jumps back to it
+	// Set the loop start or jump back to it
 	void DoPatternRepeat(FModuleState* pState, int Count);
 
 	// Returns true if the row has a tone portamento
@@ -251,7 +251,7 @@ private:
 	const FModuleSong_FT2* GetSong() const { return m_pSequencer->GetSong(); }
 
 private:
-	FModuleSequencer_FT2* m_pSequencer;					// Song flow shared by all channels
+	FModuleSequencer_FT2* m_pSequencer;
 	int32 m_SampleOffset = 0;
 	int32 m_PatternRepeatStart = 0;
 	int32 m_PatternRepeatCount = -1;
@@ -293,7 +293,7 @@ private:
 	uint8 m_PrevEffectParam = 0;						// Effect parameter of the previous row
 
 	// Instrument Envelope & Vibrato
-	bool m_bKeyOff = true;								// FT2 zeroes the channels once when it starts, so a channel is keyed off and faded out until an instrument triggers
+	bool m_bKeyOff = true;
 	LEnvelopeState m_VolumeEnvelope;
 	LEnvelopeState m_PanningEnvelope;
 	uint8 m_EnvelopeVolume = 64;						// 0 - 64, FT2 keeps up to 255 from a point above 64

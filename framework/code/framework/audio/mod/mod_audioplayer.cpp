@@ -184,7 +184,7 @@ void FModuleAudioPlayer::SeekRow(const FModuleSections& Sections, int iSection, 
 				for (int i = 1; m_bPlaying && i < nFrames; i++)
 					RenderFrame(0, true);
 
-				// Recreate voices before the first tick of the row, so the notes that start on it play
+				// Recreate voices before tick 0 to include notes starting on the row
 				if (m_bPlaying)
 					ResetVoices();
 				if (m_AdlibVoiceGroup != nullptr)
@@ -383,7 +383,7 @@ void FModuleAudioPlayer::ResetVirtualChannels()
 // ----------------------------------------------------------------
 void FModuleAudioPlayer::ResetVoices()
 {
-	// Playback is disabled, so create and remove groups outside the player mutex
+	// Manage groups outside the player mutex while playback is disabled
 	FUniquePtr<FVoiceGroup<FModuleVoice>> VoiceGroup = m_pSubmix->CreateVoices<FModuleVoice>(m_VirtualChannelInfos.GetNum() * 2);
 	F_CRITICAL_SECTION_SCOPE(m_Mutex);
 
@@ -432,11 +432,13 @@ bool FModuleAudioPlayer::RestartSeekSection(const FModuleSections& Sections, int
 
 // ----------------------------------------------------------------
 // Function:	FindRowFrames
-// Description:	Plays the section on a separate replayer, since the playing one would end the song at the end of the section
+// Description:	N/A
 // ----------------------------------------------------------------
 int FModuleAudioPlayer::FindRowFrames(const FModuleSections& Sections, int iSection, FDuration Time, int RowOffset) const
 {
 	F_CRITICAL_SECTION_SCOPE(m_Mutex);
+
+	// Use a separate replayer
 	FModuleReplayer Replayer;
 	FModuleFrame Frame;
 

@@ -74,12 +74,13 @@ bool FModuleState::SetOrder(int iOrder, int Row)
 
 // ----------------------------------------------------------------
 // Function:	WrapToOrder
-// Description:	Disabled looping ends the section at the end of the order list
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleState::WrapToOrder(int iOrder, int Row)
 {
 	if (IsLoopingDisabled())
 	{
+		// End the section when looping is disabled
 		m_bSectionEnded = true;
 		return false;
 	}
@@ -130,7 +131,7 @@ bool FModuleState::SetGlobalVolume(int GlobalVolume)
 
 // ----------------------------------------------------------------
 // Function:	EnterOrder
-// Description:	Allows a restart position past the order list, as in FT2
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleState::EnterOrder(int iOrder, int Row)
 {
@@ -150,7 +151,7 @@ bool FModuleState::EnterOrder(int iOrder, int Row)
 
 // ----------------------------------------------------------------
 // Function:	StartOrderEntry
-// Description:	Starts at the first processed row
+// Description:	Start timing the order
 // ----------------------------------------------------------------
 void FModuleState::StartOrderEntry()
 {
@@ -163,7 +164,7 @@ void FModuleState::StartOrderEntry()
 
 // ----------------------------------------------------------------
 // Function:	FModuleReplayer
-// Description:	Defined here where m_pSequencer can be destroyed, as FModuleSequencer is incomplete in the header
+// Description:	Construction needs the complete FModuleSequencer type for cleanup
 // ----------------------------------------------------------------
 FModuleReplayer::FModuleReplayer()
 {
@@ -240,7 +241,7 @@ void FModuleReplayer::Start(int iStartOrder)
 
 // ----------------------------------------------------------------
 // Function:	StartNextSection
-// Description:	Played rows carry into the next section
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleReplayer::StartNextSection(FModuleFrame& rFrame)
 {
@@ -253,7 +254,6 @@ bool FModuleReplayer::StartNextSection(FModuleFrame& rFrame)
 	if (iStartOrder < 0)
 		return false;
 
-	// New channels start stopped with the filter off, so cut the voices of the section
 	for (const FModuleVirtualChannel* pVirtualChannel : m_VirtualChannels)
 	{
 		if (pVirtualChannel->IsPlaying())
@@ -413,7 +413,7 @@ void FModuleReplayer::SetLoopMode(FModuleLoopMode LoopMode)
 
 // ----------------------------------------------------------------
 // Function:	ResetLoopDetector
-// Description:	Frees the old detector first so two row maps never exist at once
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleReplayer::ResetLoopDetector()
 {
@@ -448,7 +448,7 @@ uint64 FModuleReplayer::GetPatternLoopHash() const
 
 // ----------------------------------------------------------------
 // Function:	IsPatternDelayJumpRepeated
-// Description:	Entering the order on a jump processes no row, which the next row does after the delay
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleReplayer::IsPatternDelayJumpRepeated() const
 {

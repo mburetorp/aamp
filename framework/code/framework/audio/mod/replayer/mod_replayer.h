@@ -45,7 +45,7 @@ struct FModuleEvent
 
 // ----------------------------------------------------------------
 // Class:		FModuleState
-// Description:	Module player state
+// Description:	Module replayer state
 // ----------------------------------------------------------------
 class FModuleState
 {
@@ -63,11 +63,11 @@ public:
 	// Step to the next row
 	void StepRow() { m_LastRow = m_Row++; }
 
-	// Enter an order at a row. Returns false if it cannot play
+	// Enter an order at a row, returns false on failure
 	bool SetOrder(int iOrder, int Row);
-	// Enter an order after the end of the order list. Returns false if it has no pattern or looping is disabled
+	// Wrap to the requested order, returns false on failure
 	bool WrapToOrder(int iOrder, int Row);
-	// Enter the next order at a row. Returns false if the song ended
+	// Enter the next order, returns false at song end
 	bool SetNextOrder(int Row);
 	// Set the next row to process
 	void SetRow(int Row) { m_Row = Row; }
@@ -80,7 +80,7 @@ public:
 	void SetSpeed(int Speed) { m_Speed = Speed; }
 	// Add ticks to the playing row
 	void AddExtraTicks(int nTicks) { m_ExtraTicks += nTicks; }
-	// Set the global volume (0 - 64). Returns true if it changed
+	// Set global volume (0 - 64), returns true on change
 	bool SetGlobalVolume(int GlobalVolume);
 	// Flag mixer changes for all channels
 	void FlagGlobalMixerChange(int Flags) { m_GlobalMixerChanges |= Flags; }
@@ -137,7 +137,7 @@ public:
 	FDuration GetTickLength() const { return FDuration::FromMillisecondsI64(2500 << 8) / FMax(m_Tempo, 1); }
 
 private:
-	// Enter an order without wrapping. Returns false if it has no valid pattern
+	// Enter an order without wrapping, returns false on failure
 	bool EnterOrder(int iOrder, int Row);
 	// Start an order entry at the row to process
 	void StartOrderEntry();
@@ -175,7 +175,7 @@ private:
 };
 
 // ----------------------------------------------------------------
-// Class:		FModuleFrame
+// Struct:		FModuleFrame
 // Description:	N/A
 // ----------------------------------------------------------------
 struct FModuleFrame
@@ -201,14 +201,14 @@ public:
 
 	// Start the loaded song from the start
 	void Restart();
-	// Start at a section. A single section ends the song at the section end
+	// Start playback at the selected section
 	bool StartSection(const FModuleSections& Sections, int iSection, bool bSingleSection);
 	// Render module frame. Returns false if song has ended
 	bool RenderFrame(FModuleFrame&);
 
 	// Set loop mode
 	void SetLoopMode(FModuleLoopMode LoopMode);
-	// Ends a section after it has played for this time when looping is disabled. Zero is no limit
+	// Limit section duration when looping is disabled (0 for unlimited)
 	void SetSectionTimeLimit(FDuration TimeLimit) { m_SectionTimeLimit = TimeLimit; }
 
 	// Returns the tempo (BPM)
@@ -247,11 +247,11 @@ private:
 private:
 	FModuleSong const* m_pSong = nullptr;				// Current module
 	FModuleState m_State;								// Current state
-	FUniquePtr<FModuleSequencer> m_pSequencer;			// Song flow of the emulated tracker
+	FUniquePtr<FModuleSequencer> m_pSequencer;			// Shared by all channels
 	FArray<FModuleChannel*> m_Channels;					// All channels
 	FArray<FModuleVirtualChannel*> m_VirtualChannels;	// Mixed channels, owned by the channels or the sequencer
 	FArray<int> m_ProcessOrder;							// Order to process rows and effects
 	FDuration m_SectionTimeLimit;						// Section time limit, zero for none
-	FUniquePtr<FModuleLoopDetector> m_LoopDetector;	// Only while looping is disabled
+	FUniquePtr<FModuleLoopDetector> m_LoopDetector;		// Only while looping is disabled
 	bool m_bEndOfSong = false;							// True if end of song has been reached
 };

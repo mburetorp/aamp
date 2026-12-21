@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleChannel_PSM
-// Description:	Epic MegaGames MASI channel following MLPR v3.50
+// Description:	MASI MLPR channel
 // ----------------------------------------------------------------
 class FModuleChannel_PSM : public FModuleChannel
 {
@@ -67,9 +67,9 @@ public:
 
 	// Called every time a new pattern is played
 	virtual void ResetPattern(FModuleState*) override { }
-	// Reads the event of the channel on a row
+	// Read the row event
 	virtual void ProcessRow(FModuleState*, const FModuleNote&) override;
-	// Runs the effect on the ticks after the row and on repeated rows
+	// Run the effect after tick 0 and on repeated rows
 	virtual void ProcessEffects(FModuleState*) override;
 
 	// Compute final volume including the global volume (0 - 8192)
@@ -79,12 +79,12 @@ public:
 	// Returns true if the voice has a rate
 	virtual bool HasFinalPeriod() const override { return m_MixRate > 0; }
 
-	// Updates the virtual channel from the voice of the channel
+	// Update the virtual channel from the voice
 	void UpdateFromVoice();
 
 	// Returns the number of param bytes an effect has
 	static int GetEffectParamCount(int Effect);
-	// Converts an MLPR note to an aamp note number
+	// Convert a packed MLPR note to a semitone index
 	static int GetNoteNumber(uint8 Note) { return (Note >> 4) * 12 + (Note & 0xF); }
 
 private:
@@ -93,49 +93,48 @@ private:
 	// Returns the period of a note
 	uint16 GetPeriod(uint8 Note) const;
 
-	// Reads the fields of an event and starts the note
+	// Read the event and start the note
 	void ReadEvent(const FModuleNote& Note);
-	// Loads the sample header of the instrument
+	// Load the instrument sample header
 	void LoadInstrument(bool bKeepVolume);
-	// Sends the period and volume of the tick to the voice
+	// Send period and volume to the voice
 	void SendVoice();
 
-	// Runs the effect on tick 0
+	// Run the effect on tick 0
 	void ProcessTickZeroEffect();
-	// Runs the effect on the other ticks
+	// Run the effect on the other ticks
 	void ProcessTickEffect();
 
-	// Slides the volume up
+	// Slide the volume up
 	void SlideVolumeUp(uint8 Slide);
-	// Slides the volume down
+	// Slide the volume down
 	void SlideVolumeDown(uint8 Slide);
-	// Slides the volume up by the param, or the last slide with param 0
+	// Slide volume up, reusing the last step for 0
 	void DoVolumeUp();
-	// Slides the volume down by the param, or the last slide with param 0
+	// Slide volume down, reusing the last step for 0
 	void DoVolumeDown();
-	// Slides the period down
+	// Slide the period down
 	void DoPortaUp(int Speed);
-	// Slides the period up
+	// Slide the period up
 	void DoPortaDown(int Speed);
-	// Slides the period to the target, param 0 uses the last speed
+	// Slide to the target, reusing the last speed for 0
 	void DoTonePorta(int Speed);
-	// Adds the vibrato to the sent period
+	// Apply vibrato to the output period
 	void DoVibrato();
-	// Adds the tremolo to the sent volume
+	// Apply tremolo to the output volume
 	void DoTremolo();
-	// Restarts the voice every param ticks
+	// Restart the voice every param ticks
 	void DoRetrig();
-	// Cuts the volume on the param tick
+	// Cut the volume on the param tick
 	void DoNoteCut();
-	// Restarts the voice on the param tick
+	// Restart the voice on the param tick
 	void DoNoteDelay();
-	// Sends the period of the note raised by the param nibbles
+	// Cycle through the three arpeggio pitches
 	void DoArpeggio();
 
 private:
-	FModuleSequencer_PSM* m_pSequencer;						// Song flow and voices
-	int m_Tick = 0;											// Tick of the row
-
+	FModuleSequencer_PSM* m_pSequencer;
+	int32 m_Tick = 0;										// Tick of the row
 	uint32 m_C4Frequency = 0x2100;							// C4 rate, 2100h after a clear
 	uint32 m_Position = 0;									// Sample position of the next start
 	uint32 m_SavedPosition = 0;								// Last sample offset

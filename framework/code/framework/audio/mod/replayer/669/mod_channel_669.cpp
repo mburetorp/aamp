@@ -30,7 +30,7 @@ FModuleChannel_669::FModuleChannel_669(FModuleSequencer_669* pSequencer)
 
 // ----------------------------------------------------------------
 // Function:	ProcessRow
-// Description:	Note with C runs only the tone portamento, anything else runs the command
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_669::ProcessRow(FModuleState*, const FModuleNote& Note)
 {
@@ -62,10 +62,11 @@ void FModuleChannel_669::ProcessEffects(FModuleState*)
 
 // ----------------------------------------------------------------
 // Function:	ComputeFinalVolume
-// Description:	Volume table of Composer 669 scales the sample by volume / 15
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_669::ComputeFinalVolume(int& rVolumeL, int& rVolumeR) const
 {
+	// Composer 669 scales samples by volume / 15
 	const int FinalVolume = m_Rate > 0 ? m_SentVolume * 4096 / MAX_VOLUME : 0;
 	const int FinalPanning64 = (GetPanning() * 128 / 255 - 64) * GetSong()->GetPanningSeparation() / 128; // Convert 0 - 255 to -64 - 64 and apply the pan separation
 
@@ -75,7 +76,7 @@ void FModuleChannel_669::ComputeFinalVolume(int& rVolumeL, int& rVolumeR) const
 
 // ----------------------------------------------------------------
 // Function:	ProcessNote
-// Description:	Instrument of a note with C does not play but the instrument volume does
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_669::ProcessNote(const FModuleNote& Note)
 {
@@ -96,7 +97,7 @@ void FModuleChannel_669::ProcessNote(const FModuleNote& Note)
 		return;
 	}
 
-	// Slides by 2 * param - 1 per tick and then jumps to the target. A distance below one step slides forever
+	// Slides never end if the initial gap is smaller than one step (2 * param - 1)
 	const uint16 Target = C669_NOTE_TABLE[NoteNumber];
 	const uint16 Frequency = uint16(m_Frequency + C669_FREQUENCY_BIAS);
 
@@ -113,7 +114,7 @@ void FModuleChannel_669::ProcessNote(const FModuleNote& Note)
 
 // ----------------------------------------------------------------
 // Function:	ProcessCommand
-// Description:	Stops the slides at the frequency they reached. Commands past F do nothing
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_669::ProcessCommand(const FModuleNote& Note)
 {
@@ -153,10 +154,11 @@ void FModuleChannel_669::ProcessCommand(const FModuleNote& Note)
 
 // ----------------------------------------------------------------
 // Function:	ProcessTick
-// Description:	Vibrato flips the slide direction every tick
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_669::ProcessTick()
 {
+	// Vibrato flips the slide direction every tick
 	if (m_bVibrato)
 		m_bSlideDown = !m_bSlideDown;
 
@@ -171,7 +173,7 @@ void FModuleChannel_669::ProcessTick()
 
 // ----------------------------------------------------------------
 // Function:	StartSample
-// Description:	Sample number past the saved samples plays nothing
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_669::StartSample(const int iInstrument)
 {
@@ -184,13 +186,14 @@ void FModuleChannel_669::StartSample(const int iInstrument)
 	}
 	else
 	{
+		// Stop playback if the sample is missing
 		StopVoice();
 	}
 }
 
 // ----------------------------------------------------------------
 // Function:	SendMixer
-// Description:	Frequency of 0 or below plays nothing
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_669::SendMixer()
 {

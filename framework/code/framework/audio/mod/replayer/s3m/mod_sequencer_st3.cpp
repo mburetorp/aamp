@@ -255,7 +255,7 @@ void FModuleSequencer_ST3::ResetPatternDelayRow()
 // ----------------------------------------------------------------
 int FModuleSequencer_ST3::FindOrder(int iOrder, bool bWrap) const
 {
-	// Wraps once since no order may play
+	// Wrap once if no order can play
 	bool bWrapped = !bWrap;
 
 	for (;;)

@@ -54,7 +54,7 @@ void FModuleChannel_MT::ProcessRow(FModuleState*, const FModuleNote& Note)
 
 // ----------------------------------------------------------------
 // Function:	ProcessEffects
-// Description:	Pattern delay row runs the last tick of the previous row and restarts a sample offset
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_MT::ProcessEffects(FModuleState* pState)
 {
@@ -64,6 +64,7 @@ void FModuleChannel_MT::ProcessEffects(FModuleState* pState)
 	}
 	else
 	{
+		// Run the last tick before repeating the row
 		ProcessTick(m_pSequencer->GetRowTickCounter());
 		StartRowVoice();
 	}
@@ -73,12 +74,12 @@ void FModuleChannel_MT::ProcessEffects(FModuleState* pState)
 
 // ----------------------------------------------------------------
 // Function:	ComputeFinalVolume
-// Description:	Voice at rate 0 plays nothing. GUS pans with 16 positions
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_MT::ComputeFinalVolume(int& rVolumeL, int& rVolumeR) const
 {
 	const int Volume = m_Rate > 0 ? m_SentVolume << 7 : 0;
-	const int Pan = GetPanning() / 17;
+	const int Pan = GetPanning() / 17; // GUS pans with 16 positions
 
 	rVolumeL = Volume * (MAX_PAN - Pan) / MAX_PAN;
 	rVolumeR = Volume * Pan / MAX_PAN;
@@ -86,13 +87,14 @@ void FModuleChannel_MT::ComputeFinalVolume(int& rVolumeL, int& rVolumeR) const
 
 // ----------------------------------------------------------------
 // Function:	GetNoteFrequency
-// Description:	Finetune steps 1/7 semitone up or 1/8 down and 8 - 15 go up
+// Description:	N/A
 // ----------------------------------------------------------------
 uint32 FModuleChannel_MT::GetNoteFrequency(const int Note, const sint8 FineTune)
 {
 	const int iNote = Note % 12;
 	sint32 Frequency = sint32(MT_NOTE_TABLE[iNote]);
 
+	// Finetune steps are 1/7 semitone up or 1/8 down
 	if (FineTune > 0)
 	{
 		Frequency += (sint32(MT_NOTE_TABLE[iNote + 1]) - Frequency) / 7 * FineTune;
@@ -108,7 +110,7 @@ uint32 FModuleChannel_MT::GetNoteFrequency(const int Note, const sint8 FineTune)
 
 // ----------------------------------------------------------------
 // Function:	ProcessTick
-// Description:	Starts a waiting voice from the sample start or stops a cut one
+// Description:	Apply tick effects and update voice playback
 // ----------------------------------------------------------------
 void FModuleChannel_MT::ProcessTick(const int TickCounter)
 {
@@ -121,7 +123,7 @@ void FModuleChannel_MT::ProcessTick(const int TickCounter)
 
 // ----------------------------------------------------------------
 // Function:	ProcessRowEvent
-// Description:	Instrument without a note restarts the sample, except with a tone portamento to the same one
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_MT::ProcessRowEvent(const FModuleNote& Note)
 {
@@ -140,6 +142,8 @@ void FModuleChannel_MT::ProcessRowEvent(const FModuleNote& Note)
 	if (iInstrument > 0)
 	{
 		m_bKeyOn = true;
+
+		// Tone portamento keeps the same instrument playing without a restart
 		if (Effect != EFFECT_TONE_PORTA || iInstrument != m_iInstrument)
 			m_bStarted = false;
 
@@ -221,7 +225,7 @@ void FModuleChannel_MT::ProcessRowEvent(const FModuleNote& Note)
 		case EFFECT_EXTENDED:
 			switch (Extended)
 			{
-				// Fine slides use the whole param, so E1x slides by 10h + x
+				// E1x slides by the full parameter 10h + x
 				case EXTENDED_FINE_PORTA_UP:
 					if (m_Frequency != 0)
 						SlideFrequency(-(sint32(Param) << MT_SLIDE_SHIFT));
@@ -249,7 +253,7 @@ void FModuleChannel_MT::ProcessRowEvent(const FModuleNote& Note)
 
 // ----------------------------------------------------------------
 // Function:	ProcessTickEffect
-// Description:	Tick routine runs the effects that it has at every tick counter from 1
+// Description:	Run the effect for the current tick
 // ----------------------------------------------------------------
 void FModuleChannel_MT::ProcessTickEffect(const int TickCounter)
 {
@@ -320,10 +324,11 @@ void FModuleChannel_MT::ProcessTickEffect(const int TickCounter)
 
 // ----------------------------------------------------------------
 // Function:	StartRowVoice
-// Description:	Sample offset restarts the voice on every row, also on a pattern delay row
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_MT::StartRowVoice()
 {
+	// Sample offset restarts the voice even on delayed rows
 	if (m_Effect == EFFECT_SAMPLE_OFFSET)
 		m_bStarted = false;
 
@@ -332,7 +337,7 @@ void FModuleChannel_MT::StartRowVoice()
 
 // ----------------------------------------------------------------
 // Function:	StartVoice
-// Description:	Offset past the end starts at the loop start or plays nothing without a loop
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_MT::StartVoice(uint32 Offset)
 {
@@ -345,8 +350,9 @@ void FModuleChannel_MT::StartVoice(uint32 Offset)
 	if (m_iInstrument > 0 && IsValidInstrumentSample(m_iInstrument - 1, 0))
 	{
 		const FModuleSong_MT::LSampleHeader& Header = pSong->GetSampleHeader(m_iInstrument - 1);
-
 		bool bPlay = true;
+
+		// Offsets past the end restart a looped sample at the loop start
 		if (Header.IsLooped())
 		{
 			if (Offset >= Header.m_LoopEnd)
@@ -396,10 +402,11 @@ void FModuleChannel_MT::SendMixer()
 
 // ----------------------------------------------------------------
 // Function:	SlideFrequency
-// Description:	Sliding past pseudo period 0 sets frequency 0
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_MT::SlideFrequency(const sint32 Slide)
 {
+	// Sliding past period 0 sets frequency to 0
 	const uint32 Period = MT_PERIOD_SCALE / m_Frequency + uint32(Slide);
 	if (Period != 0)
 		m_Frequency = MT_PERIOD_SCALE / Period;
@@ -407,13 +414,14 @@ void FModuleChannel_MT::SlideFrequency(const sint32 Slide)
 
 // ----------------------------------------------------------------
 // Function:	DoTonePorta
-// Description:	Reaching the target ends the effect, unless 3xx jumped there in one step
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_MT::DoTonePorta(const bool bReachTarget)
 {
 	if (m_Frequency == 0)
 		return;
 
+	// One step to the target leaves 3xx active
 	if (bReachTarget && MT_PERIOD_SCALE / m_Frequency <= m_PortaSpeed)
 	{
 		m_Frequency = m_PortaTarget;
@@ -459,7 +467,7 @@ void FModuleChannel_MT::DoTonePorta(const bool bReachTarget)
 
 // ----------------------------------------------------------------
 // Function:	DoVibrato
-// Description:	Vibrato has half the depth of Protracker and moves before it plays
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_MT::DoVibrato()
 {
@@ -468,6 +476,7 @@ void FModuleChannel_MT::DoVibrato()
 	if (m_BaseFrequency == 0)
 		return;
 
+	// MultiTracker uses half the Protracker vibrato depth
 	const uint32 Period = MT_PERIOD_SCALE / m_BaseFrequency - uint32(MT_SINE_TABLE[m_WavePosition] * (m_VibratoParam & 0xF));
 	if (Period != 0)
 		m_Frequency = MT_PERIOD_SCALE / Period;
@@ -487,10 +496,11 @@ void FModuleChannel_MT::DoTremolo()
 
 // ----------------------------------------------------------------
 // Function:	DoVolumeSlide
-// Description:	Param from 10h slides up by the high nibble, else down by the param
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_MT::DoVolumeSlide()
 {
+	// Slide up by the high nibble if set or down by the low nibble
 	if (m_Param > 0xF)
 		m_Volume = sint8(FMin(m_Volume + (m_Param >> 4), int(MAX_VOLUME)));
 	else

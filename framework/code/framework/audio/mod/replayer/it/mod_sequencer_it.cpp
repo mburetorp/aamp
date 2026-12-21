@@ -35,7 +35,7 @@ FModuleSequencer_IT::FModuleSequencer_IT(const FModuleSong* pSong, FModuleState*
 		m_Slaves.PushBack(FUniquePtr<FModuleVirtualChannel_IT>(pSlave));
 	}
 
-	// Filters of the driver start off, the default start macro also resets them and IT2 sends the tick macro at the start of each tick
+	// IT2 resets filters at startup and sends the tick macro on every tick
 	ResetFilters();
 
 	FModuleVirtualChannel_IT* pFirstSlave = m_Slaves.IsEmpty() ? nullptr : m_Slaves[0].GetPtr();
@@ -74,7 +74,7 @@ void FModuleSequencer_IT::CollectVirtualChannels(const FArray<FModuleChannel*>&,
 
 // ----------------------------------------------------------------
 // Function:	SetStartOrder
-// Description:	ResetRow enters the order again on the first row
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleSequencer_IT::SetStartOrder(int iOrder)
 {
@@ -228,7 +228,7 @@ void FModuleSequencer_IT::SetPatternDelay(int Delay)
 
 // ----------------------------------------------------------------
 // Function:	SendMIDIMacro
-// Description:	N/A
+// Description:	MIDITranslate in IT
 // ----------------------------------------------------------------
 void FModuleSequencer_IT::SendMIDIMacro(const FModuleChannel_IT* pHost, FModuleVirtualChannel_IT* pSlave, int Input)
 {
@@ -298,7 +298,7 @@ void FModuleSequencer_IT::SendMIDIMacro(const FModuleChannel_IT* pHost, FModuleV
 		if (Letter < 0 || Letter > 'z' - 'a')
 			continue;
 
-		// MIDI channel of a sample is 0, which gives the digit F
+		// Sample MIDI channel 0 maps to digit F
 		if (Letter == 'c' - 'a')
 		{
 			if (pSlave == nullptr)
@@ -376,7 +376,7 @@ uint8 FModuleSequencer_IT::GenerateRandom()
 
 // ----------------------------------------------------------------
 // Function:	SetFilter
-// Description:	N/A
+// Description:	SetFilterCutoff and SetFilterResonance in IT
 // ----------------------------------------------------------------
 void FModuleSequencer_IT::SetFilter(const FModuleChannel_IT* pHost, FModuleVirtualChannel_IT* pSlave, int Type, int Value)
 {
@@ -469,6 +469,7 @@ void FModuleSequencer_IT::SendMIDIByte(const FModuleChannel_IT* pHost, FModuleVi
 		m_LastMIDIByte = Data;
 	}
 
+	// IT SendUARTOut uses F0 F0 xx yy for filter commands
 	if (m_MIDIInterpretState < 2)
 	{
 		// IT2 only resets the filters for FA, FC or FF outside of a command
@@ -533,7 +534,7 @@ void FModuleSequencer_IT::SetDefaultMIDIConfiguration()
 	FMemory::Zero(m_aMIDIConfiguration);
 
 	// Start, stop, tick, note on, note off, volume, pan, bank and program
-	static constexpr const char* COMMANDS[9] = { "FF", "FC", "", "9c n v", "9c n 0", "", "", "Bc 0 a 20 b", "Cc p" };
+	constexpr const char* COMMANDS[9] = { "FF", "FC", "", "9c n v", "9c n 0", "", "", "Bc 0 a 20 b", "Cc p" };
 	for (int i = 0; i < 9; i++)
 	{
 		for (int j = 0; COMMANDS[i][j] != 0; j++)
@@ -543,7 +544,7 @@ void FModuleSequencer_IT::SetDefaultMIDIConfiguration()
 	// SF0 sets the cutoff to z and Z80 - Z8F the resonance to 0 - 78
 	FMemory::Copy(m_aMIDIConfiguration + MIDI_MACRO_SFX, "F0F000z", 7);
 
-	static constexpr char HEX_DIGITS[] = "0123456789ABCDEF";
+	constexpr char HEX_DIGITS[] = "0123456789ABCDEF";
 	for (int i = 0; i < 16; i++)
 	{
 		char* pMacro = m_aMIDIConfiguration + MIDI_MACRO_ZXX + i * 32;

@@ -33,11 +33,13 @@ FModuleChannel* FModuleSequencer_ST2::CreateChannel()
 
 // ----------------------------------------------------------------
 // Function:	SetStartOrder
-// Description:	First tick plays at the tempo of the header
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleSequencer_ST2::SetStartOrder(int iOrder)
 {
+	// Use the header tempo for the first tick
 	DoSetTempo(GetSong()->GetTempoByte());
+
 	m_TickRate = m_NextTickRate;
 	m_PlayedTickRate = m_NextTickRate;
 	m_pState->SetTempo(m_TickRate * 5 / 2, m_TickRate & 1 ? 128 : 0);
@@ -50,10 +52,11 @@ bool FModuleSequencer_ST2::SetStartOrder(int iOrder)
 
 // ----------------------------------------------------------------
 // Function:	ResetRow
-// Description:	C2 rate before the first sample of a row is unknown in ST2, so it is the default
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleSequencer_ST2::ResetRow()
 {
+	// Use the default C2 rate until the first sample on the row
 	m_RowC2Frequency = FModuleSong_ST2::C2_FREQUENCY;
 
 	if (FExchange(m_bChangePattern, false))
@@ -76,7 +79,7 @@ bool FModuleSequencer_ST2::SetNextOrder()
 
 // ----------------------------------------------------------------
 // Function:	ProcessVirtualChannels
-// Description:	Tempo change applies one tick late
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_ST2::ProcessVirtualChannels()
 {
@@ -87,7 +90,7 @@ void FModuleSequencer_ST2::ProcessVirtualChannels()
 
 // ----------------------------------------------------------------
 // Function:	DoSetTempo
-// Description:	Speed 0 reads a row every tick
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_ST2::DoSetTempo(const uint8 Tempo)
 {
@@ -115,7 +118,7 @@ void FModuleSequencer_ST2::DoPatternBreak()
 
 // ----------------------------------------------------------------
 // Function:	GetTickRate
-// Description:	Rate below 1 plays at 1 tick per second
+// Description:	N/A
 // ----------------------------------------------------------------
 int FModuleSequencer_ST2::GetTickRate(const uint8 Tempo)
 {
@@ -124,13 +127,14 @@ int FModuleSequencer_ST2::GetTickRate(const uint8 Tempo)
 
 // ----------------------------------------------------------------
 // Function:	EnterNextOrder
-// Description:	Order index past the list plays as the end of the list
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleSequencer_ST2::EnterNextOrder()
 {
 	const FModuleSong_ST2* pSong = GetSong();
 	int iOrder = m_iNextOrder;
 
+	// Treat out-of-range orders like the end of the list
 	if (iOrder >= pSong->GetNumOrders())
 	{
 		if (pSong->IsEndStop())

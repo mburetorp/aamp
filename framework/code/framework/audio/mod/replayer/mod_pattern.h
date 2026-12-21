@@ -45,7 +45,7 @@ struct FModuleNote
 
 // ----------------------------------------------------------------
 // Class:		FModulePattern
-// Description:	Only stores non-empty notes, a cell can have several
+// Description:	Sparse pattern with multiple notes per cell
 // ----------------------------------------------------------------
 class FModulePattern
 {

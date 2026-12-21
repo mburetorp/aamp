@@ -10,10 +10,10 @@ constexpr uint32 UT_PERIOD_SCALE		= 57272720;					// Frequency is 57272720 / per
 constexpr uint16 UT_MAX_PERIOD			= 0x7D00;					// 2xx and E2x slide below this
 constexpr uint16 UT_MIN_SLIDE_PERIOD	= 0x0E;						// 1xx slides while the period is above this plus the slide
 constexpr uint16 UT_FADE_VOLUME			= 0x200;					// GUS volume the driver fades a voice to before a new note
-constexpr uint32 UT_MAX_AMPLITUDE		= (256 + 0x70) << 0xF;		// Amplitude of GUS volume F70h, which volume 255 ramps to
+constexpr uint32 UT_MAX_AMPLITUDE		= (256 + 0x70) << 0xF;		// GUS amplitude at F70h after the volume 255 ramp
 constexpr uint8 UT_NO_VOICE_PAN			= 0xFF;						// Pan of the header is not sent yet
 
-// GUS volumes the driver ramps to for the volumes 0 - 255, 8 below the high byte of the driver volume table
+// GUS ramp targets for volumes 0 - 255 equal the driver table high byte minus 8
 constexpr uint16 UT_GUS_VOLUMES[256] = {
 	0x1E0, 0x770, 0x870, 0x900, 0x970, 0x9C0, 0xA00, 0xA40, 0xA70, 0xAA0, 0xAC0, 0xAE0, 0xB00, 0xB20, 0xB40, 0xB60,
 	0xB70, 0xB90, 0xBA0, 0xBB0, 0xBC0, 0xBD0, 0xBE0, 0xBF0, 0xC00, 0xC10, 0xC20, 0xC30, 0xC40, 0xC50, 0xC60, 0xC70,
@@ -41,7 +41,7 @@ constexpr uint8 UT_SINE[32] = {
 
 // ----------------------------------------------------------------
 // Function:	UT_GetAmplitude
-// Description:	Returns the linear amplitude of a 12-bit GUS volume, 8192 at the volume of 255
+// Description:	Returns the linear amplitude of a 12-bit GUS volume
 // ----------------------------------------------------------------
 static int UT_GetAmplitude(const uint16 GusVolume)
 {
@@ -93,19 +93,20 @@ void FModuleChannel_UT::ProcessEffects(FModuleState* pState)
 
 // ----------------------------------------------------------------
 // Function:	ComputeFinalVolume
-// Description:	GUS pans with 16 positions
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_UT::ComputeFinalVolume(int& rVolumeL, int& rVolumeR) const
 {
 	const int Amplitude = UT_GetAmplitude(m_GusVolume);
 
+	// GUS pans with 16 positions
 	rVolumeL = Amplitude * (15 - m_GusPan) / 15;
 	rVolumeR = Amplitude * m_GusPan / 15;
 }
 
 // ----------------------------------------------------------------
 // Function:	UpdateVoice
-// Description:	Voice of a sample without data plays nothing
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_UT::UpdateVoice()
 {
@@ -122,6 +123,7 @@ void FModuleChannel_UT::UpdateVoice()
 
 		if (iInstrument < 0 || !IsValidInstrumentSample(iInstrument, iSample))
 		{
+			// Stop the voice if sample data is missing
 			StopVoice();
 		}
 		else if (m_bVoicePositioned)
@@ -162,12 +164,13 @@ void FModuleChannel_UT::UpdateVoice()
 
 // ----------------------------------------------------------------
 // Function:	RunTick
-// Description:	Each part checks the track delay again, since E8x changes it on the row
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_UT::RunTick(const int Tick)
 {
 	const uint8* pCell = m_pSequencer->GetSong()->GetCell(m_iPattern, m_Row, GetChannel());
 
+	// Recheck track delay at each stage because E8x can change it
 	if (Tick == m_Delay)
 		ReadCell(pCell);
 	if (Tick == m_Delay)
@@ -201,7 +204,7 @@ void FModuleChannel_UT::ReadCell(const uint8* pCell)
 
 // ----------------------------------------------------------------
 // Function:	RunRow
-// Description:	Second effect runs before the first, except for 4, 7 and D
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_UT::RunRow(const uint8* pCell)
 {
@@ -354,10 +357,11 @@ void FModuleChannel_UT::RunRow(const uint8* pCell)
 
 // ----------------------------------------------------------------
 // Function:	StartRowVoice
-// Description:	Note with a note delay starts on the delay tick
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_UT::StartRowVoice(const uint8* pCell)
 {
+	// Wait for the note delay to expire
 	if (m_NoteDelay != 0)
 		return;
 
@@ -378,7 +382,7 @@ void FModuleChannel_UT::StartRowVoice(const uint8* pCell)
 
 // ----------------------------------------------------------------
 // Function:	RunSlides
-// Description:	Fine slides run on the tick after the row
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_UT::RunSlides(const int Tick)
 {
@@ -424,6 +428,7 @@ void FModuleChannel_UT::RunSlides(const int Tick)
 		m_bVolumeChanged = true;
 	}
 
+	// Fine slides run on the tick after the row
 	if (Tick != m_Delay + 1)
 		return;
 
@@ -459,7 +464,7 @@ void FModuleChannel_UT::RunSlides(const int Tick)
 
 // ----------------------------------------------------------------
 // Function:	RunEveryTick
-// Description:	Vibrato and arpeggio set the frequency without the period and a tick without them sets it back
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_UT::RunEveryTick(const int Tick, const uint8* pCell)
 {
@@ -497,6 +502,7 @@ void FModuleChannel_UT::RunEveryTick(const int Tick, const uint8* pCell)
 		m_VibratoFlag = WAVE_RUNNING;
 	}
 
+	// Restore the base frequency when vibrato or arpeggio ends
 	if (m_VibratoFlag == WAVE_ENDED || m_ArpeggioFlag == WAVE_ENDED)
 	{
 		m_VibratoFlag = WAVE_OFF;
@@ -527,7 +533,6 @@ void FModuleChannel_UT::RunEveryTick(const int Tick, const uint8* pCell)
 		m_bVolumeChanged = true;
 	}
 
-	// E9x of 0 divides by zero in Ultra Tracker. A note retriggers from the tick after it
 	if (HasExtended(EXTENDED_RETRIGGER) && m_Retrigger != 0 && Tick % m_Retrigger == 0 && (pCell[FModuleSong_UT::CELL_NOTE] == 0 || Tick != 0))
 	{
 		FadeVoice();
@@ -566,7 +571,7 @@ void FModuleChannel_UT::RunEveryTick(const int Tick, const uint8* pCell)
 
 // ----------------------------------------------------------------
 // Function:	RunRowSpecial
-// Description:	5 with a nibble of C plays on to the end of the sample without the loop
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_UT::RunRowSpecial(const uint8 Param)
 {
@@ -626,7 +631,7 @@ void FModuleChannel_UT::RunRowExtended(const uint8 Param, const uint8* pCell)
 
 // ----------------------------------------------------------------
 // Function:	StartNote
-// Description:	16-bit sample takes the offset in bytes with the loop
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_UT::StartNote()
 {
@@ -648,7 +653,7 @@ void FModuleChannel_UT::StartNote()
 
 // ----------------------------------------------------------------
 // Function:	StartNoteSpecial
-// Description:	Backwards starts the offset before the end of the sample
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_UT::StartNoteSpecial(const uint8 Param)
 {
@@ -683,10 +688,11 @@ bool FModuleChannel_UT::HasExtended(const uint8 Command) const
 
 // ----------------------------------------------------------------
 // Function:	GetNotePeriod
-// Description:	Return period 0 for notes outside the table to avoid reading past it like Ultra Tracker
+// Description:	N/A
 // ----------------------------------------------------------------
 uint16 FModuleChannel_UT::GetNotePeriod(const int Note) const
 {
+	// Use period 0 for out-of-range notes
 	if (Note < 1 || Note > FModuleSong_UT::NOTES)
 		return 0;
 
@@ -695,10 +701,11 @@ uint16 FModuleChannel_UT::GetNotePeriod(const int Note) const
 
 // ----------------------------------------------------------------
 // Function:	SetPeriodFrequency
-// Description:	Keep the current frequency when the period is zero to avoid division by zero
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_UT::SetPeriodFrequency(const uint16 Period)
 {
+	// Keep the current frequency for period 0 to avoid division by zero
 	if (Period == 0)
 		return;
 
@@ -755,7 +762,7 @@ void FModuleChannel_UT::SetVoiceVolume(const uint8 Volume)
 
 // ----------------------------------------------------------------
 // Function:	SendFrequency
-// Description:	Driver rounds the frequency control to the GUS rate and writes it without bit 0
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_UT::SendFrequency()
 {

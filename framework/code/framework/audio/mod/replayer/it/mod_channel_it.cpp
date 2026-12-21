@@ -142,7 +142,7 @@ void FModuleChannel_IT::PreInitCommand()
 			m_TranslatedNote = pInstrument != nullptr ? ToITNote(pInstrument->GetKeyboardNote(m_RawNote)) : 0;
 			m_Sample = 0;
 
-			// MIDI output is left out, so a MIDI instrument plays no sample and the cell does nothing. A MIDI channel above 128, which IT2 also sends to MIDI, plays the samples
+			// Play samples on MIDI channels above 128 even though IT2 sends them to MIDI
 			const int MIDIChannel = pInstrument != nullptr ? pInstrument->m_MIDIChannel : 0;
 			if (pInstrument != nullptr && (MIDIChannel == 0 || MIDIChannel > 128))
 			{
@@ -357,7 +357,7 @@ void FModuleChannel_IT::InitNoCommand()
 			}
 			else if (m_TranslatedNote == NOTE_CUT)
 			{
-				// IT2 mixer ramps the volume, so the slave stays on until it is mixed
+				// Mix the slave once more for the IT2 volume ramp
 				Flags &= ~FLAG_CHANNEL_ON;
 				pSlave->m_Flags |= FModuleVirtualChannel_IT::FLAG_NOTE_STOP;
 			}
@@ -435,7 +435,7 @@ void FModuleChannel_IT::NoOldEffect(uint8 Flags)
 			return;
 		}
 
-		// Default volume of the sample, also when it does not play. A sample that is not in the song has the blank header of IT2 with volume 64
+		// Use the default sample volume or 64 if the sample is missing
 		Volume = m_Sample <= pSong->GetNumSamples() ? pSong->GetSample(m_Sample - 1).m_Volume : 64;
 	}
 
@@ -554,7 +554,7 @@ FModuleVirtualChannel_IT* FModuleChannel_IT::AllocateChannel(uint8& rFlags)
 	FModuleVirtualChannel_IT* pSlave = nullptr;
 	uint8 NNA = 0;
 
-	// Slave of the channel carries the envelopes to a new note of the same instrument and is let go unless the new note action cuts it
+	// Carry envelopes to the next note on the same instrument and release the slave unless the new note action cuts it
 	if (rFlags & FLAG_CHANNEL_ON)
 	{
 		pSlave = m_pSlave;
@@ -566,7 +566,7 @@ FModuleVirtualChannel_IT* FModuleChannel_IT::AllocateChannel(uint8& rFlags)
 			pSlave->m_HostChannelNum |= FModuleVirtualChannel_IT::HOST_DISOWNED;
 	}
 
-	// New note action and then the duplicate check, which can give another new note action
+	// Check for duplicates because a match can trigger another new note action
 	for (;;)
 	{
 		if (pSlave != nullptr)
@@ -585,7 +585,7 @@ FModuleVirtualChannel_IT* FModuleChannel_IT::AllocateChannel(uint8& rFlags)
 			}
 			else
 			{
-				// IT2 mixer ramps the volume, so the cut slave stays on until it is mixed
+				// Mix the cut slave once more for the IT2 volume ramp
 				pSlave->m_Flags |= FModuleVirtualChannel_IT::FLAG_NOTE_STOP;
 				pSlave->m_HostChannelNum |= FModuleVirtualChannel_IT::HOST_DISOWNED;
 				break;
@@ -638,16 +638,17 @@ FModuleVirtualChannel_IT* FModuleChannel_IT::AllocateChannel(uint8& rFlags)
 			return AllocateChannelInstrument(pFree, pInstrument, rFlags);
 	}
 
-	// Every slave plays, so the softest slave that has been let go of the sample that plays on more than 2 slaves is stolen
-	uint8 aCount[100] = {};
-	uint8 aVolume[100];
-	FModuleVirtualChannel_IT* apLocation[100] = {};
+	// Prefer the quietest released slave of the most widely shared sample (3+ voices)
+	constexpr int MAX_TRACKED_SAMPLES = 100;
+	uint8 aCount[MAX_TRACKED_SAMPLES] = {};
+	uint8 aVolume[MAX_TRACKED_SAMPLES];
+	FModuleVirtualChannel_IT* apLocation[MAX_TRACKED_SAMPLES] = {};
 	FMemory::Fill(aVolume, sizeof(aVolume), 255);
 
 	for (int i = 0; i < nSlaves; i++)
 	{
 		FModuleVirtualChannel_IT* pTest = m_pSequencer->GetSlave(i);
-		if (pTest->m_iSample < 0 || pTest->m_iSample > 99)
+		if (pTest->m_iSample < 0 || pTest->m_iSample >= MAX_TRACKED_SAMPLES)
 			continue;
 
 		aCount[pTest->m_iSample]++;
@@ -660,7 +661,7 @@ FModuleVirtualChannel_IT* FModuleChannel_IT::AllocateChannel(uint8& rFlags)
 
 	pSlave = nullptr;
 	uint8 Count = 2;
-	for (int i = 0; i < 100; i++)
+	for (int i = 0; i < MAX_TRACKED_SAMPLES; i++)
 	{
 		if (aCount[i] > Count)
 		{
@@ -672,7 +673,7 @@ FModuleVirtualChannel_IT* FModuleChannel_IT::AllocateChannel(uint8& rFlags)
 	if (pSlave != nullptr)
 		return AllocateChannelInstrument(pSlave, pInstrument, rFlags);
 
-	// Then the softest slave that has been let go of the host channel with the most slaves, of a sample that plays on another slave too
+	// Try hosts with the most slaves first and reuse a quiet slave with a shared sample
 	uint8 aHostCount[F_MOD_MAX_CHANNELS] = {};
 	for (int i = 0; i < nSlaves; i++)
 		aHostCount[m_pSequencer->GetSlave(i)->m_HostChannelNum & 63]++;
@@ -907,7 +908,7 @@ void FModuleChannel_IT::InitPlayInstrument(FModuleVirtualChannel_IT* pSlave, con
 	pSlave->m_DCA = pInstrument->m_DuplicateCheckAction;
 	pSlave->m_ChannelVolume = m_ChannelVolume;
 
-	// Pan of the sample wins over the pan of the instrument and the pitch pan separation moves it by the distance to the center note
+	// Apply pitch pan separation after choosing sample pan over instrument pan
 	int Pan = pInstrument->m_bPanning ? pInstrument->m_Panning : m_ChannelPan;
 	if (m_Sample != 0 && m_Sample <= GetSong()->GetNumSamples())
 	{
@@ -1569,7 +1570,7 @@ bool FModuleChannel_IT::ChangeSample(FModuleVirtualChannel_IT* pSlave, int iSamp
 	pSlave->m_Frac32 = 0;
 	pSlave->m_SamplingPosition = 0;
 
-	// IT2 also plays an empty sample with a header, aamp stops it like a sample without one
+	// Stop empty samples even when IT2 would play them based on the header alone
 	const FModuleSample* pSample = GetPlayableSample(iSample + 1);
 	if (pSample == nullptr)
 	{
@@ -2109,7 +2110,7 @@ void FModuleChannel_IT::CommandS()
 		if (int8(m_aMiscEffectData[1]) > 0)
 			return;
 
-		// IT2 mixer ramps the volume, so the slave stays on until it is mixed
+		// Mix the slave once more for the IT2 volume ramp
 		m_Flags &= ~FLAG_CHANNEL_ON;
 		m_pSlave->m_Flags |= FModuleVirtualChannel_IT::FLAG_NOTE_STOP;
 	}
@@ -2337,7 +2338,7 @@ void FModuleChannel_IT::InitCommandW()
 	const uint8 Hi = m_EffectMem_W & 0xF0;
 	const uint8 Lo = m_EffectMem_W & 0x0F;
 
-	// IT2 checks the high nibble first, so WFF slides down
+	// IT2 checks the high nibble first and slides WFF down
 	if (Hi == 0)
 	{
 		m_aMiscEffectData[0] = uint8(-Lo);
@@ -2457,7 +2458,7 @@ void FModuleChannel_IT::CommandQ()
 
 	m_RetrigCount = m_EffectMem_Q & 0x0F;
 
-	// In instrument mode IT2 moves the note to a free slave and cuts the old one, which ramps out. In sample mode the two voices of the audio player fade out the old note in place of the slave copy of IT2
+	// Fade the old note on a spare slave in instrument mode or on the second mixer voice in sample mode
 	FModuleVirtualChannel_IT* pSlave = m_pSlave;
 	if (m_pSequencer->IsInstrumentMode())
 	{

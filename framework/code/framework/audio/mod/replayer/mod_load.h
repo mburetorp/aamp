@@ -12,7 +12,7 @@ class FModuleSong_IT;
 
 // ----------------------------------------------------------------
 // Class:		FModuleSongLoader
-// Description:	Loaders of the file formats, which create the song of the tracker and fill it in as a friend class
+// Description:	N/A
 // ----------------------------------------------------------------
 class FModuleSongLoader
 {
@@ -43,7 +43,7 @@ public:
 	static bool LoadDMF(FUniquePtr<FModuleSong>& rResult, FReader& rStream, const FModulePreferences& Preferences, FModuleInfo* pModuleInfo);
 
 private:
-	// Creates the song of a tracker into the result, T is the song class of the tracker
+	// Create a song of type T
 	template <typename T> static T& Create(FUniquePtr<FModuleSong>& rResult);
 	// Returns an instrument for the loader to fill in, T is the instrument class of the tracker
 	template <typename T> static T& GetInstrument(FModuleSong& rSong, int i);

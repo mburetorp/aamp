@@ -42,7 +42,7 @@ bool FModuleSections::Build(const FModuleSong* pSong)
 
 // ----------------------------------------------------------------
 // Function:	FindPlaying
-// Description:	Past the end of the started section the first time of the order entry tells the section
+// Description:	Find the playing section
 // ----------------------------------------------------------------
 int FModuleSections::FindPlaying(const FModuleState& State, FDuration& rTime) const
 {
@@ -69,7 +69,7 @@ int FModuleSections::FindPlaying(const FModuleState& State, FDuration& rTime) co
 
 // ----------------------------------------------------------------
 // Function:	AddRowsPlayedBefore
-// Description:	Only a row played without a pattern loop is marked
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSections::AddRowsPlayedBefore(int iSection, FModuleLoopDetector& rDetector) const
 {
@@ -93,7 +93,6 @@ void FModuleSections::Record(FModuleReplayer& rReplayer)
 	FModuleFrame Frame;
 	FDuration Time;
 
-	// Row times are milliseconds in 32 bits, which ends the sections after 49 days
 	while (Time.ToMillisecondsI64() < int64(UNPLAYED) && rReplayer.RenderFrame(Frame))
 	{
 		const FModuleState& State = Frame.m_State;
@@ -134,7 +133,7 @@ void FModuleSections::Record(FModuleReplayer& rReplayer)
 
 // ----------------------------------------------------------------
 // Function:	FindSection
-// Description:	Sections start at increasing times from 0
+// Description:	N/A
 // ----------------------------------------------------------------
 int FModuleSections::FindSection(uint32 Time) const
 {

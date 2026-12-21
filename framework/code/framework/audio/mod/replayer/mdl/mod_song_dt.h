@@ -10,7 +10,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleSong_DT
-// Description:	Digitrakker .mdl, kept the way Digitrakker 3.2 has it in memory
+// Description:	Digitrakker .mdl
 // ----------------------------------------------------------------
 class FModuleSong_DT final : public FModuleSong
 {
@@ -38,7 +38,7 @@ public:
 		NUM_ENVELOPES
 	};
 
-	// Loop variants of the samples, which E8x switches a voice to
+	// Sample loop variants selected by E8x
 	enum LSampleVariant
 	{
 		SAMPLE_VARIANT_NONE,
@@ -103,5 +103,5 @@ private:
 	uint8 m_aEnvelopes[NUM_ENVELOPES][MAX_ENVELOPES][ENVELOPE_SIZE] = {};	// Envelopes by kind and number
 	uint8 m_aPans[MAX_CHANNELS] = {};										// Pans of the header
 	uint8 m_MainVolume = 255;												// Main volume of the header (0 - 255)
-	bool m_bSampleVariants = false;											// Song uses E8x, so the samples have loop variants
+	bool m_bSampleVariants = false;											// Sample loop variants for E8x
 };

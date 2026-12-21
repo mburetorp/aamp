@@ -30,7 +30,7 @@ FModuleChannel* FModuleSequencer_PSM16::CreateChannel()
 
 // ----------------------------------------------------------------
 // Function:	CollectVirtualChannels
-// Description:	Channels past the play channels have no pan
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_PSM16::CollectVirtualChannels(const FArray<FModuleChannel*>& Channels, FArray<FModuleVirtualChannel*>& rVirtualChannels)
 {
@@ -38,6 +38,7 @@ void FModuleSequencer_PSM16::CollectVirtualChannels(const FArray<FModuleChannel*
 
 	const FModuleSong_PSM16* pSong = GetSong();
 
+	// Only playback channels get initial pan
 	for (int i = 0; i < FMin(Channels.GetNum(), pSong->GetNumPlayChannels()); i++)
 		static_cast<FModuleChannel_PSM16*>(Channels[i])->SetStartPanning(uint8(pSong->GetChannelPanning(i)));
 }
@@ -174,20 +175,22 @@ void FModuleSequencer_PSM16::DoPatternJump(int iOrder)
 
 // ----------------------------------------------------------------
 // Function:	DoPatternBreak
-// Description:	Break row is kept until the end of a pattern clears it
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_PSM16::DoPatternBreak(int Row)
 {
+	// Keep the break row until the pattern ends
 	m_BreakRow = uint16(Row);
 	m_BreakFlag = BREAK_NEXT_ORDER;
 }
 
 // ----------------------------------------------------------------
 // Function:	DoPatternLoop
-// Description:	Loop row and count are global and kept from pattern to pattern
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_PSM16::DoPatternLoop(int Count)
 {
+	// Loop row and count persist across patterns
 	if (Count == 0)
 	{
 		m_LoopLine = m_CurLine;

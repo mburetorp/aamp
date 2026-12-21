@@ -63,7 +63,7 @@ private:
 	void SetStartLoop();
 	// Set the loop to play
 	void SetLoop(FModuleWaveform::LLoopMode, uint LoopStart, uint LoopEnd);
-	// Select the mix loop for the runtime mix flags from TFlag up, with the flags below it fixed in TMixFlags
+	// Select the mix loop for the active flags
 	template <uint32 TMixFlags, uint32 TFlag>
 	void MixSelect(uint32 MixFlags, const FAudioMixInfo&, float32 OuterVolume, float32 TargetVolumeL, float32 TargetVolumeR);
 	// Mix with the loop specialized for the mix flags and loop mode

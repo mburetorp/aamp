@@ -14,7 +14,7 @@ class FModuleVirtualChannel_IT;
 
 // ----------------------------------------------------------------
 // Class:		FModuleChannel_IT
-// Description:	Impulse Tracker host channel that reads the pattern channel
+// Description:	Impulse Tracker host channel
 // ----------------------------------------------------------------
 class FModuleChannel_IT : public FModuleChannel
 {
@@ -130,54 +130,54 @@ public:
 
 	// Called every time a new pattern is played
 	virtual void ResetPattern(FModuleState*) override { }
-	// Reads the cell and runs the command on the first tick of a row
+	// Read the cell and run the command on tick 0
 	virtual void ProcessRow(FModuleState* pState, const FModuleNote& Note) override;
-	// Runs the command on the other ticks of a row and again on the first tick of a repeated row
+	// Run the command after tick 0 and throughout repeated rows
 	virtual void ProcessEffects(FModuleState* pState) override;
 	// Returns the start row and count of SBx in one value
 	virtual uint32 GetPatternLoopState() const override { return m_PattLoopCount != 0 ? uint32(m_PattLoopStartRow) << 8 | m_PattLoopCount : 0; }
-	// Keeps the note memory of a cell of a row skipped by a jump, UpdateGOTONote in IT
+	// Update note memory from skipped cells
 	void SkipNote(const FModuleNote& Note);
 
-	// Not used, the slave channel is mixed
+	// Set both volumes to 0 for the host
 	virtual void ComputeFinalVolume(int& rVolumeL, int& rVolumeR) const override { rVolumeL = rVolumeR = 0; }
-	// Not used, the slave channel is mixed
+	// Returns 0 for the unmixed host
 	virtual int ComputeFinalFrequency() const override { return 0; }
 
 private:
-	// Translates the note and sample and runs the command of the cell
+	// Translate the note and sample and run the cell command
 	void PreInitCommand();
-	// Mutes the slave of a muted channel
+	// Mute the slave of a muted channel
 	void MuteSlave();
-	// Runs the command of the cell on the first tick of a row, InitCommandTable in IT
+	// Run the cell command on tick 0
 	void InitCommand();
-	// Runs the command of the cell on the other ticks of a row, CommandTable in IT
+	// Run the cell command after tick 0
 	void UpdateCommand();
-	// Plays the note, instrument and volume column of a cell
+	// Play the note, instrument and volume column of a cell
 	void InitNoCommand();
-	// Sets the volume of the volume column or the default volume of the sample
+	// Use the volume column or the default sample volume
 	void NoOldEffect(uint8 Flags);
-	// Stores the flags of the row
+	// Store row flags
 	void InitNoCommand3(uint8 Flags);
-	// Selects the loop and sets the volume of a new note or a note off
+	// Set loop and volume on note start or release
 	void InitNoCommand11(FModuleVirtualChannel_IT* pSlave, uint8 Flags);
-	// Sets the pan of the channel and the slave (0 - 64 or PAN_SURROUND)
+	// Set host and slave pan (0 - 64 or PAN_SURROUND)
 	void SetPan(int Pan);
-	// Sets the volume of the channel and the slave (0 - 64), CommandD2 in IT
+	// Set host and slave volume (0 - 64)
 	void SetVolume(FModuleVirtualChannel_IT* pSlave, int Volume);
-	// Sets the channel volume of the channel and the slave (0 - 64), InitCommandM2 in IT
+	// Set channel volume on host and slave (0 - 64)
 	void SetChannelVolume(int Volume);
-	// Starts a slave for a new note, with the new note action, duplicate check and voice stealing in instrument mode. Returns nullptr if the note does not play
+	// Returns the slave for the new note or nullptr on failure
 	FModuleVirtualChannel_IT* AllocateChannel(uint8& rFlags);
-	// Starts the slave of the channel for a new note in sample mode. Returns nullptr if the sample does not play
+	// Returns the slave in sample mode or nullptr on failure
 	FModuleVirtualChannel_IT* AllocateChannelSample(uint8& rFlags);
-	// Starts a slave for a new note of an instrument. Returns nullptr if the sample does not play
+	// Returns the slave in instrument mode or nullptr on failure
 	FModuleVirtualChannel_IT* AllocateChannelInstrument(FModuleVirtualChannel_IT* pSlave, const FModuleInstrument_IT* pInstrument, uint8& rFlags);
 	// Returns the slave of the channel that the duplicate check of an instrument matches or nullptr
 	FModuleVirtualChannel_IT* DuplicateCheck(const FModuleInstrument_IT* pInstrument, uint8 DCValue) const;
-	// Sets up a slave for the instrument of a new note
+	// Prepare the slave for a new instrument note
 	void InitPlayInstrument(FModuleVirtualChannel_IT* pSlave, const FModuleInstrument_IT* pInstrument);
-	// Applies the random volume and pan of the instrument to the slave
+	// Apply random volume and pan to the slave
 	void ApplyRandomValues();
 
 	// Returns the sample of a 1 based sample number or nullptr if it does not play
@@ -185,21 +185,21 @@ private:
 	// Returns the instrument of a 1 based instrument number or nullptr if it is not in the song
 	const FModuleInstrument_IT* GetInstrument(int InstrumentNumber) const;
 
-	// Runs the volume column command of the cell on the first tick of a row
+	// Run the volume column command on tick 0
 	void InitVolumeEffect();
-	// Runs the volume column command of the cell on the other ticks of a row, VolumeEffectTable in IT
+	// Run the volume column command after tick 0
 	void UpdateVolumeEffect();
-	// Volume column volume slide up
+	// Slide volume up
 	void VolumeCommandC();
-	// Volume column volume slide down
+	// Slide volume down
 	void VolumeCommandD();
-	// Volume column pitch slide down
+	// Slide pitch down
 	void VolumeCommandE();
-	// Volume column pitch slide up
+	// Slide pitch up
 	void VolumeCommandF();
-	// Volume column tone portamento
+	// Apply tone portamento
 	void VolumeCommandG();
-	// Starts the vibrato of Hxy, Kxy, Uxy and the volume column on the first tick
+	// Start vibrato on tick 0
 	void InitVibrato();
 
 	// Axx
@@ -210,7 +210,7 @@ private:
 	void InitCommandC();
 	// Dxy
 	void InitCommandD();
-	// Dxy, Kxy and Lxy on the first tick
+	// Dxy, Kxy and Lxy on tick 0
 	void InitCommandD7(FModuleVirtualChannel_IT* pSlave);
 	// Dxy slide
 	void CommandD();
@@ -220,9 +220,9 @@ private:
 	void InitCommandF();
 	// Gxx
 	void InitCommandG();
-	// Gxx, Lxx and the volume column tone portamento on the first tick
+	// Gxx, Lxx and the volume column tone portamento on tick 0
 	void InitCommandG11();
-	// Changes the sample of a tone portamento. Returns false if the sample does not play
+	// Change the portamento sample, returns false on failure
 	bool ChangeSample(FModuleVirtualChannel_IT* pSlave, int iSample);
 	// Hxy
 	void InitCommandH();
@@ -248,7 +248,7 @@ private:
 	void CommandG();
 	// Hxy and Uxy vibrato
 	void CommandH();
-	// Slides the frequency by a vibrato value
+	// Slide the frequency by a vibrato value
 	void CommandH5(int VibratoData);
 	// Kxy vibrato and slide
 	void CommandK();
@@ -256,17 +256,17 @@ private:
 	void CommandL();
 	// Pxy slide
 	void CommandP();
-	// Slides the frequency down and keeps it, CommandEChain in IT
+	// Lower the base frequency
 	void SlideDown(int SlideValue);
-	// Slides the frequency up and keeps it, CommandFChain in IT
+	// Raise the base frequency
 	void SlideUp(int SlideValue);
 	// Returns the slide value of Exx, Fxx and Gxx
 	int GetSlideValue() const { return m_aMiscEffectData[0] | (m_aMiscEffectData[1] << 8); }
-	// Sets the slide value of Exx, Fxx and Gxx
+	// Set the slide value of Exx, Fxx and Gxx
 	void SetSlideValue(int SlideValue);
 	// Sxy
 	void InitCommandS();
-	// SCx and SDx on the other ticks
+	// Run SCx and SDx after tick 0
 	void CommandS();
 	// Txx
 	void InitCommandT();
@@ -290,7 +290,7 @@ private:
 	void InitCommandW();
 	// Yxy
 	void InitCommandY();
-	// Starts the tremolo of Rxy on the first tick
+	// Start Rxy tremolo on tick 0
 	void InitTremolo();
 	// Ixy tremor
 	void CommandI();
@@ -300,7 +300,7 @@ private:
 	void CommandQ();
 	// Rxy tremolo
 	void CommandR();
-	// Changes the volume of the tick by a tremolo value
+	// Adjust tick volume for tremolo
 	void CommandR2(int TremoloData);
 	// Wxy slide
 	void CommandW();
@@ -308,16 +308,16 @@ private:
 	void CommandY();
 	// Zxx
 	void InitCommandZ();
-	// Returns the song, which is an IT song in the IT replayer
+	// Returns the IT song
 	const FModuleSong_IT* GetSong() const;
 	// Returns true if a SONG_FLAG_* flag is set
 	bool HasSongFlag(int Flag) const;
 
-	// Converts a note to the note byte of IT, 253 - 255 for fade, cut and off
+	// Convert a note to an IT note byte
 	static uint8 ToITNote(int Note);
 
 private:
-	FModuleSequencer_IT* m_pSequencer;				// Song flow shared by all channels
+	FModuleSequencer_IT* m_pSequencer;
 	FModuleVirtualChannel_IT* m_pSlave = nullptr;	// Slave channel the notes play on, kept after the slave has been let go
 
 	uint8 m_aMiscEffectData[16] = {};				// State of the command that plays

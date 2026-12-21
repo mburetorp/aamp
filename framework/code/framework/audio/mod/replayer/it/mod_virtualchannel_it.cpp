@@ -48,7 +48,7 @@ constexpr uint32 IT_LINEAR_SLIDE_UP_TABLE[257] = {
 };
 
 // Slide -> 16.16 frequency multiplier from the IT2.14 linear slide down table
-// Formula: min(round(2^(i / -192) * 65536), 65535) with the errors at 85, 132, 133, 135 and 214 that IT2 has
+// Formula: min(round(2^(i / -192) * 65536), 65535) with IT2 errors at 85, 132, 133, 135 and 214
 constexpr uint16 IT_LINEAR_SLIDE_DOWN_TABLE[257] = {
 	65535, 65300, 65065, 64830, 64596, 64364, 64132, 63901,
 	63670, 63441, 63212, 62984, 62757, 62531, 62306, 62081,
@@ -230,7 +230,7 @@ void FModuleVirtualChannel_IT::UpdateInstrument()
 			const int EnvValue = int16(uint32(m_PitchEnv.m_Value) >> 8) >> 3;
 			if (EnvValue != 0)
 			{
-				// IT2 keeps the flags from before the slide, so a cut by the slide only turns the host channel off
+				// Slide cuts affect only the host because IT2 restores the previous flags
 				const uint16 Flags = m_Flags;
 				PitchSlideUpLinear(EnvValue);
 				m_Flags = uint16(Flags | FLAG_FREQ_CHANGE);
@@ -303,7 +303,7 @@ void FModuleVirtualChannel_IT::UpdateInstrument()
 
 		if (bNoteFade)
 		{
-			// IT2 keeps a fadeout of 0x8000 and more for a tick, which overflows the volume, so the note is cut as the safe choice
+			// Cut the note before a fadeout of 0x8000 or more overflows the volume
 			m_FadeOut = uint16(m_FadeOut - Instrument.m_FadeOut);
 			if (int16(m_FadeOut) <= 0)
 			{
@@ -379,7 +379,7 @@ void FModuleVirtualChannel_IT::UpdateMixer(int nMixSamples)
 	// Log reads the slave after Update and before the mix
 	if ((m_Flags & FLAG_CHAN_ON) && !(m_Flags & FLAG_NOTE_STOP))
 	{
-		// Log shows the instrument and the song sample in instrument mode and the sample as the instrument in sample mode
+		// Log the sample number as the instrument in sample mode
 		const bool bInstrumentMode = m_pSequencer->IsInstrumentMode();
 		const int iInstrument = bInstrumentMode ? m_Instrument - 1 : m_iSample;
 		const int iSample = bInstrumentMode ? m_iSample : 0;
@@ -429,7 +429,7 @@ void FModuleVirtualChannel_IT::UpdateMixer(int nMixSamples)
 
 		if (m_Flags & FLAG_FREQ_CHANGE)
 		{
-			// Slave stays off with NOTE_STOP set and the log drops it on the same tick. IT2 only cuts at the mix rate, the cut at INT32_MAX / 2 keeps the mix step safe
+			// Cut the slave at INT32_MAX / 2 to keep the mix step safe and drop it from the log on the same tick
 			if (m_Frequency >> 16 >= uint32(FModuleSequencer_IT::MIX_FREQUENCY) || m_Frequency >= uint32(INT32_MAX / 2))
 			{
 				EndSample();
@@ -452,7 +452,7 @@ void FModuleVirtualChannel_IT::UpdateMixer(int nMixSamples)
 
 		if (m_Flags & (FLAG_UPDATE_MIXER_VOLUME | FLAG_LOOP_CHANGED | FLAG_PAN_CHANGED))
 		{
-			// Slave that was let go keeps the filter it had, with the cutoff and resonance in the high bytes of the volume envelope node and the MIDI bank
+			// Released slaves retain cutoff and resonance in the high bytes of the volume envelope node and MIDI bank
 			uint8 FilterQ;
 			if (m_HostChannelNum & HOST_DISOWNED)
 			{
@@ -467,7 +467,7 @@ void FModuleVirtualChannel_IT::UpdateMixer(int nMixSamples)
 				m_MIDIBank = uint16((FilterQ << 8) | (m_MIDIBank & 0x00FF));
 			}
 
-			// Filter envelope (0 - 255) times the cutoff (0 - 127). A filter that opens fully keeps the coefficients it had
+			// Keep the current coefficients when the filter opens fully
 			const int FilterFreqValue = (m_MIDIBank & 0x00FF) * uint8(m_VolumeEnv.m_CurNode >> 8);
 			if (FilterFreqValue != 127 * 255 || FilterQ != 0)
 			{

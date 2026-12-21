@@ -7,7 +7,7 @@
 // - Up to 32 samples per instrument (FT2 has 16)
 // - Patterns of more than 256 rows as long as a pattern has at most 65535 cells
 // - Song message in a ModPlug text chunk directly after the sample data
-// - Stereo samples (sample flag bit 5), which FT2 ignores and plays as one mono sample of twice the length
+// - Stereo samples (bit 5) play as one double-length mono sample in FT2
 // - ModPlug ADPCM samples (reserved byte 0xAD) of 8-bit mono samples
 //
 // Non-supported extensions:
@@ -74,10 +74,10 @@ enum
 // Trackers that may have saved a module with the tracker name of FT2
 enum
 {
-	XM_TRACKER_FT2						= F_BIT(0),		// FT2 or a tracker that saves like it
+	XM_TRACKER_FT2						= F_BIT(0),
 	XM_TRACKER_NOT_FT2					= F_BIT(1),
 	XM_TRACKER_MODPLUG					= F_BIT(2),
-	XM_TRACKER_MODPLUG_LOOP_FLAGS		= F_BIT(3),		// Up to 1.11, which sets both loop flags of a ping-pong loop
+	XM_TRACKER_MODPLUG_LOOP_FLAGS		= F_BIT(3),
 	XM_TRACKER_PLAYERPRO				= F_BIT(4),
 	XM_TRACKER_CONFIRMED				= F_BIT(5),
 };
@@ -183,7 +183,7 @@ struct XM_TrackerHints
 
 // ----------------------------------------------------------------
 // Function:	XM_LoadEnvelope
-// Description:	Copies an envelope as FT2 loads it, points past the point count included
+// Description:	N/A
 // ----------------------------------------------------------------
 static void XM_LoadEnvelope(FModuleInstrument::LEnvelope& rEnvelope, const XM_EnvelopePoint aPoints[XM_MAX_ENVELOPE_POINTS], int nPoints, int iSustainPoint, int iLoopStart, int iLoopEnd, uint8 Flags)
 {
@@ -193,7 +193,6 @@ static void XM_LoadEnvelope(FModuleInstrument::LEnvelope& rEnvelope, const XM_En
 		rEnvelope.m_aPoints[i].y = int16(aPoints[i].y);
 	}
 
-	// FT2 does not validate the envelope. Clamp what it indexes the points with, the sustain point and loop end are only compared
 	if (nPoints > XM_MAX_ENVELOPE_POINTS)
 	{
 		FLog::Warning("XM: Too many envelope points, clamping");
@@ -265,7 +264,6 @@ static bool XM_LoadPattern(FReader& rStream, FModulePattern& rPattern, int nChan
 			return false;
 		}
 
-		// FT2 reads the stored data size and ignores what the cells do not use. Cells past the end of the data read undefined memory in FT2 and are empty here
 		FArray<uint8> PatternData;
 		PatternData.SetNum(PatternDataSize);
 		F_MOD_HANDLE_IO(rStream.Read(PatternData.GetPtr(), PatternDataSize) == PatternDataSize);
@@ -324,7 +322,6 @@ static bool XM_LoadPattern(FReader& rStream, FModulePattern& rPattern, int nChan
 			rnTruncatedPatterns++;
 	}
 
-	// FT2 plays a pattern without notes with the default length of 64 rows
 	if (Notes.IsEmpty())
 		rPattern.ConstructEmpty(64);
 	else
@@ -457,7 +454,6 @@ static bool XM_LoadInstrument(FReader& rStream, XM_Instrument& rXMInstrument, FM
 			rInstrument.m_Vibrato.m_Type = 0;
 		}
 
-		// Envelopes. FT2 keeps the points and flags of a disabled envelope and reads them in Lxx and key off
 		XM_LoadEnvelope(rInstrument.m_VolumeEnvelope, rXMInstrument.m_aVolumeEnvelopePoints, rXMInstrument.m_nVolumeEnvelopePoints, rXMInstrument.m_VolumeSustainPoint, rXMInstrument.m_VolumeLoopStartPoint, rXMInstrument.m_VolumeLoopEndPoint, rXMInstrument.m_VolumeEnvelopeType);
 		XM_LoadEnvelope(rInstrument.m_PanningEnvelope, rXMInstrument.m_aPanningEnvelopePoints, rXMInstrument.m_nPanningEnvelopePoints, rXMInstrument.m_PanningSustainPoint, rXMInstrument.m_PanningLoopStartPoint, rXMInstrument.m_PanningLoopEndPoint, rXMInstrument.m_PanningEnvelopeType);
 
@@ -533,7 +529,6 @@ static void XM_LoadSampleData(FReader& rStream, const XM_Instrument& XMInstrumen
 				continue;
 			}
 
-			// Non-standard XM: A stereo sample stores the left channel and then the right one and the length and loop count both
 			const bool b16Bit = (XMSample.m_Flags & XM_SAMPLE_FLAG_16BIT) != 0;
 			const bool bStereo = (XMSample.m_Flags & XM_SAMPLE_FLAG_STEREO) != 0;
 			const int nChannels = bStereo ? 2 : 1;
@@ -545,7 +540,7 @@ static void XM_LoadSampleData(FReader& rStream, const XM_Instrument& XMInstrumen
 			SampleData.SetNum(XMSample.m_DataLength);
 			SampleData.SetMemoryZero();
 
-			// FT2 does not check the sample data read. Missing data is undefined in FT2 and silent here
+			// Use silence where FT2 reads undefined data from truncated samples
 			if (rStream.Read(SampleData.GetPtr(), XMSample.m_DataLength) != XMSample.m_DataLength)
 				rbTruncated = true;
 
@@ -553,7 +548,6 @@ static void XM_LoadSampleData(FReader& rStream, const XM_Instrument& XMInstrumen
 			{
 				int16* pSampleData16 = (int16*)SampleData.GetPtr();
 
-				// Byte swap and convert from delta to absolute, which restarts for the right channel as in OpenMPT
 				for (int c = 0; c < nChannels; c++)
 				{
 					int16 PCM = 0;
@@ -576,7 +570,6 @@ static void XM_LoadSampleData(FReader& rStream, const XM_Instrument& XMInstrumen
 			{
 				int8* pSampleData8 = SampleData.GetPtr();
 
-				// Convert from delta to absolute, which restarts for the right channel as in OpenMPT
 				for (int c = 0; c < nChannels; c++)
 				{
 					int8 PCM = 0;
@@ -600,7 +593,7 @@ static void XM_LoadSampleData(FReader& rStream, const XM_Instrument& XMInstrumen
 
 // ----------------------------------------------------------------
 // Function:	XM_ReadChunks
-// Description:	Reads the song message and the hints of the ModPlug and OpenMPT chunks after the sample data
+// Description:	Read the song message and tracker hints after sample data
 // ----------------------------------------------------------------
 static void XM_ReadChunks(FReader& rStream, const int nInstruments, FString& rComment, XM_TrackerHints& rHints)
 {
@@ -635,7 +628,7 @@ static void XM_ReadChunks(FReader& rStream, const int nInstruments, FString& rCo
 			return;
 	}
 
-	// Then the MIDI configuration, pattern names, channel names and plugins, which are FX00 - FX99 and F100 - F255
+	// MIDI configuration, pattern names, channel names and plugins FX00 - FX99 and F100 - F255
 	while (IsText(Id) && Id != F_FOURCC('X','T','P','M') && Id != F_FOURCC('S','T','P','M'))
 	{
 		if (!rStream.ReadLE(Size) || rStream.GetPosition() + fint(Size) > rStream.GetSize())
@@ -651,7 +644,7 @@ static void XM_ReadChunks(FReader& rStream, const int nInstruments, FString& rCo
 			return;
 	}
 
-	// OpenMPT writes instrument extensions, where each field has a code, the size per instrument and the field of every instrument
+	// OpenMPT instrument extensions store each field code and size followed by one value per instrument
 	uint16 FieldSize;
 	if (Id == F_FOURCC('X','T','P','M'))
 	{
@@ -663,7 +656,7 @@ static void XM_ReadChunks(FReader& rStream, const int nInstruments, FString& rCo
 		}
 	}
 
-	// And song extensions, where VWSL is the version that saved the module last, which OpenMPT names LSWV and writes as a little-endian code
+	// OpenMPT writes the last saved version as LSWV in little-endian order (VWSL)
 	if (Id == F_FOURCC('S','T','P','M'))
 	{
 		rHints.m_bOpenMPTExtensions = true;
@@ -699,7 +692,7 @@ static FString XM_GetTrackerName(const XM_Header& Header, const FArray<XM_Instru
 	const bool bFT2 = FMemory::Compare(pTrackerName, "FastTracker v2.00   ", nTrackerName) == 0 && Header.m_HeaderSize == 276;
 	const bool bModPlug_1_0 = FMemory::Compare(pTrackerName, "FastTracker v 2.00  ", nTrackerName) == 0;
 
-	// ModPlug Tracker 1.0 writes 245 byte instrument headers up to alpha 5 and 263 byte headers from beta 3
+	// ModPlug 1.0 uses 245-byte instrument headers through alpha 5 and 263 bytes from beta 3
 	if (bModPlug_1_0)
 	{
 		const int HeaderSize = Instruments.GetNum() > 0 ? int(Instruments[0].m_HeaderSize) : 0;
@@ -738,7 +731,7 @@ static FString XM_GetTrackerName(const XM_Header& Header, const FArray<XM_Instru
 		return Name;
 	}
 
-	// FT2 pads the song name with spaces, ModPlug Tracker with zeros and PlayerPRO with spaces after a zero
+	// FT2 pads song names with spaces, ModPlug with zeros and PlayerPRO with spaces after a zero
 	const char* pSongName = Header.m_aSongName;
 	const int nSongName = int(sizeof(Header.m_aSongName));
 	int iZero = 0;
@@ -777,7 +770,7 @@ static FString XM_GetTrackerName(const XM_Header& Header, const FArray<XM_Instru
 
 	for (const XM_Instrument& Instrument : Instruments)
 	{
-		// Empty instrument has a 263 byte header with sample header size 0 in ModPlug Tracker and a 33 byte header in FT2 and PlayerPRO
+		// Empty instrument headers use 263 bytes with sample header size 0 in ModPlug and 33 bytes in FT2 and PlayerPRO
 		// FT2 can also write an unused instrument slot as a 29 byte header
 		if (Instrument.m_nSamples == 0)
 		{
@@ -788,7 +781,7 @@ static FString XM_GetTrackerName(const XM_Header& Header, const FArray<XM_Instru
 			else if (Instrument.m_HeaderSize == 29)
 				Trackers &= ~XM_TRACKER_MODPLUG;
 
-			// FT2 writes the same undefined sample header size in each empty instrument before the first instrument with samples and PlayerPRO a different one
+			// Before the first sampled instrument FT2 reuses one undefined sample header size and PlayerPRO varies it
 			const uint32 SampleHeaderSize = uint32(Instrument.m_SampleHeaderSize);
 			if (Instrument.m_HeaderSize != 33)
 			{
@@ -803,7 +796,7 @@ static FString XM_GetTrackerName(const XM_Header& Header, const FArray<XM_Instru
 			}
 		}
 
-		// FT2 writes the same undefined instrument type in every instrument slot that was used and 0 in the others
+		// FT2 repeats one undefined type for used instrument slots and writes 0 for unused slots
 		if (Instrument.m_Type != 0)
 		{
 			if (FirstType == -1)
@@ -845,7 +838,7 @@ static FString XM_GetTrackerName(const XM_Header& Header, const FArray<XM_Instru
 			if (Sample.m_Reserved != 0 && Sample.m_Reserved != 0xAD)
 				Trackers &= ~XM_TRACKER_MODPLUG;
 
-			// PlayerPRO writes the same reserved byte in every sample, the centre pan and finetunes in steps of 16 or 127
+			// PlayerPRO repeats the reserved byte across samples with center pan and finetune steps of 16 or 127
 			if (FirstSampleReserved == -1)
 				FirstSampleReserved = Sample.m_Reserved;
 			else if (Sample.m_Reserved != FirstSampleReserved)
@@ -869,7 +862,7 @@ static FString XM_GetTrackerName(const XM_Header& Header, const FArray<XM_Instru
 		}
 	}
 
-	// Sample names that FT2 did not write only rule out FT2 while ModPlug Tracker or PlayerPRO is still possible
+	// Sample names can exclude FT2 only while ModPlug or PlayerPRO remains possible
 	if (!bFT2SampleNames && (Trackers & (XM_TRACKER_FT2 | XM_TRACKER_NOT_FT2)) && (Trackers & (XM_TRACKER_MODPLUG | XM_TRACKER_PLAYERPRO)) && !(Trackers & XM_TRACKER_CONFIRMED))
 		Trackers = (Trackers & ~XM_TRACKER_FT2) | XM_TRACKER_NOT_FT2 | XM_TRACKER_CONFIRMED;
 
@@ -990,7 +983,7 @@ bool FModuleSongLoader::LoadXM(FUniquePtr<FModuleSong>& rResult, FReader& rStrea
 	XMInstruments.SetNum(Header.m_nInstruments);
 	rSong.AllocateInstruments<FModuleInstrument_FT2>(Header.m_nInstruments);
 
-	// Versions before 0x0104 store all instrument and sample headers before the patterns and all sample data after them
+	// Versions before 0x0104 store instrument and sample headers before the patterns and sample data after
 	const bool bOldLayout = Header.m_Version < 0x0104;
 
 	// Load instrument headers of the old layout
@@ -1025,7 +1018,7 @@ bool FModuleSongLoader::LoadXM(FUniquePtr<FModuleSong>& rResult, FReader& rStrea
 			rSong.m_Patterns[i].ConstructEmpty(64); // Empty pattern with default length
 	}
 
-	// Load instruments. Truncated sample data loads like in FT2 when no instrument header follows it, the next header fails to read otherwise
+	// Load instruments
 	bool bSampleDataTruncated = false;
 	for (int i = 0; i < Header.m_nInstruments; i++)
 	{

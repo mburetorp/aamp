@@ -18,12 +18,13 @@ FModuleChannel_PSM16::FModuleChannel_PSM16(FModuleSequencer_PSM16* pSequencer)
 
 // ----------------------------------------------------------------
 // Function:	ProcessRow
-// Description:	LPR clears the note, instrument and effect of every channel before it reads the events of the row
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_PSM16::ProcessRow(FModuleState* pState, const FModuleNote& Note)
 {
 	m_Tick = pState->GetTick();
 
+	// LPR clears all channels before reading row events
 	m_Note = 0;
 	m_Instrument = 0;
 	m_Effect = 0;
@@ -160,7 +161,7 @@ void FModuleChannel_PSM16::LoadInstrument()
 
 // ----------------------------------------------------------------
 // Function:	SetTonePortaTarget
-// Description:	Direction comes from the notes, the same note sets no target
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_PSM16::SetTonePortaTarget()
 {
@@ -168,6 +169,7 @@ void FModuleChannel_PSM16::SetTonePortaTarget()
 	m_PortaTarget = GetNotePeriod(m_Note);
 	m_bPortaUp = true;
 
+	// Repeating the note clears the target
 	if (m_Note == m_LastNote)
 		m_PortaTarget = 0;
 	else if (m_Note < m_LastNote)
@@ -210,12 +212,13 @@ void FModuleChannel_PSM16::SendPeriod(uint16 Period)
 
 // ----------------------------------------------------------------
 // Function:	StartVoice
-// Description:	Stop the voice for missing samples instead of reading from address 0 like MASI
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_PSM16::StartVoice()
 {
 	if (!m_bHasInstrument || !IsValidInstrumentSample(m_iSample, 0))
 	{
+		// MASI reads missing samples from address 0
 		StopVoice();
 		return;
 	}
@@ -231,7 +234,7 @@ void FModuleChannel_PSM16::StartVoice()
 
 // ----------------------------------------------------------------
 // Function:	RestartVoice
-// Description:	Voice keeps the sample, loop and rate
+// Description:	Restart with the same loop and rate
 // ----------------------------------------------------------------
 void FModuleChannel_PSM16::RestartVoice()
 {
@@ -244,7 +247,7 @@ void FModuleChannel_PSM16::RestartVoice()
 
 // ----------------------------------------------------------------
 // Function:	ProcessTickZeroEffect
-// Description:	Effect without a tick 0 action sends the period
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_PSM16::ProcessTickZeroEffect()
 {
@@ -309,6 +312,7 @@ void FModuleChannel_PSM16::ProcessTickZeroEffect()
 			SendPeriod(m_Period);
 			break;
 		default:
+			// Send the period for effects idle on tick 0
 			SendPeriod(m_Period);
 			break;
 	}
@@ -438,13 +442,14 @@ void FModuleChannel_PSM16::DoPortaDown()
 
 // ----------------------------------------------------------------
 // Function:	DoTonePorta
-// Description:	Periods compare as signed 16-bit values
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_PSM16::DoTonePorta()
 {
 	if (m_PortaTarget == 0)
 		return;
 
+	// Compare periods as signed 16-bit values
 	const int16 Target = int16(m_PortaTarget);
 	bool bReached;
 
@@ -522,12 +527,14 @@ void FModuleChannel_PSM16::DoTremolo()
 
 // ----------------------------------------------------------------
 // Function:	DoRetrig
-// Description:	Tick 0 retriggers only without a note
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_PSM16::DoRetrig()
 {
 	if (m_Param == 0)
 		return;
+
+	// Skip retrigger on tick 0 with a note
 	if (m_Tick == 0 && m_Note != 0)
 		return;
 
@@ -560,14 +567,12 @@ void FModuleChannel_PSM16::DoNoteDelay()
 
 // ----------------------------------------------------------------
 // Function:	DoSampleOffset
-// Description:	LPR runs it before the start of a note and again on tick 0,
-//				so a note starts at the offset and the next start without
-//				an instrument at twice the offset
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_PSM16::DoSampleOffset()
 {
 	RestartVoice();
-	m_Position += m_Offset;
+	m_Position += m_Offset; // LPR doubles the next offset without an instrument
 }
 
 // ----------------------------------------------------------------

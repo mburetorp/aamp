@@ -10,7 +10,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleSong_UT
-// Description:	Ultra Tracker .ult, kept the way Ultra Tracker 1.6 has it in memory
+// Description:	Ultra Tracker .ult
 // ----------------------------------------------------------------
 class FModuleSong_UT final : public FModuleSong
 {
@@ -33,7 +33,7 @@ public:
 		CELL_PARAM1,
 	};
 
-	// Loop and direction variants of the samples, which effect 5 switches a voice to
+	// Sample loop and direction variants for effect 5
 	enum LSampleVariant
 	{
 		SAMPLE_VARIANT_NONE,
@@ -48,7 +48,7 @@ public:
 	// Sample header with the GUS addresses of the sample, in words for 16-bit samples
 	struct LSampleHeader
 	{
-		// Bits in the bidi byte, which the GUS voice control takes
+		// GUS voice control bits from the bidi byte
 		enum
 		{
 			BIDI_16BIT			= F_BIT(2),
@@ -93,7 +93,7 @@ private:
 	LSampleHeader m_aSampleHeaders[MAX_SAMPLES + 1];	// Sample headers by sample number
 	uint32 m_GusRate = 44100;							// Output rate of the GUS
 	uint8 m_aPans[MAX_CHANNELS] = {};					// Pans of the header (0 - 15)
-	bool m_bSampleVariants = false;						// Song uses effect 5, so the samples have variants
+	bool m_bSampleVariants = false;						// Sample variants for effect 5
 };
 
 // ----------------------------------------------------------------

@@ -38,7 +38,7 @@ constexpr float64 DMF_PITCH_FACTOR_C3		= 1024.0;
 
 // ----------------------------------------------------------------
 // Struct:		DMF_File
-// Description:	Reads the file the way the loader does, as zeros past the end
+// Description:	DMF reader with zero padding
 // ----------------------------------------------------------------
 struct DMF_File
 {
@@ -165,7 +165,7 @@ static FString DMF_ReadName(const DMF_File& File, const uint32 Pos, const int Ma
 
 // ----------------------------------------------------------------
 // Function:	DMF_ReadNode
-// Description:	Reads a node of the tree and the child nodes, the left one first
+// Description:	Read a node and both subtrees in left-to-right order
 // ----------------------------------------------------------------
 static void DMF_ReadNode(DMF_BitReader& rReader, FArray<DMF_Node>& rNodes)
 {
@@ -192,7 +192,7 @@ static void DMF_ReadNode(DMF_BitReader& rReader, FArray<DMF_Node>& rNodes)
 
 // ----------------------------------------------------------------
 // Function:	DMF_Unpack
-// Description:	Each byte is a sign bit and a delta from the Huffman tree, inverted by the sign and added to the byte before
+// Description:	N/A
 // ----------------------------------------------------------------
 static void DMF_Unpack(const DMF_File& File, const uint32 Pos, FArray<uint8>& rBytes)
 {
@@ -221,7 +221,7 @@ static void DMF_Unpack(const DMF_File& File, const uint32 Pos, FArray<uint8>& rB
 
 // ----------------------------------------------------------------
 // Function:	DMF_ReadPattern
-// Description:	Unpacks the rows of a pattern into cells. A counter skips the rows after the cell and a pattern past the end of the data reads zeros
+// Description:	N/A
 // ----------------------------------------------------------------
 static void DMF_ReadPattern(const DMF_File& File, const DMF_Pattern& Pattern, const int nRows, const int nTracks, FArray<uint8>& rCells)
 {
@@ -304,7 +304,7 @@ static void DMF_ReadPattern(const DMF_File& File, const DMF_Pattern& Pattern, co
 
 // ----------------------------------------------------------------
 // Function:	DMF_MakeNote
-// Description:	Shows the note effect or else the volume or the instrument effect
+// Description:	Select the effect to display for this note
 // ----------------------------------------------------------------
 static FModuleNote DMF_MakeNote(const uint8* pCell, const int Index)
 {
@@ -344,7 +344,7 @@ static FModuleNote DMF_MakeNote(const uint8* pCell, const int Index)
 
 // ----------------------------------------------------------------
 // Function:	DMF_SmoothLoop
-// Description:	X-Tracker sends a looped 8-bit sample to the GUS with the loop ends blended a third into each other
+// Description:	Blend the ends of an 8-bit sample loop as in X-Tracker
 // ----------------------------------------------------------------
 static void DMF_SmoothLoop(FArray<uint8>& rBytes, const uint32 LoopStart, const uint32 LoopEnd)
 {
@@ -359,7 +359,7 @@ static void DMF_SmoothLoop(FArray<uint8>& rBytes, const uint32 LoopStart, const 
 
 // ----------------------------------------------------------------
 // Function:	DMF_SetSample
-// Description:	Loop of the file is the sustain loop, which INSTRUMENT_STOP_LOOP releases
+// Description:	N/A
 // ----------------------------------------------------------------
 static void DMF_SetSample(FModuleSample& rSample, const FModuleSong_XT::LSampleHeader& Header, const FArray<uint8>& Bytes, const bool b16Bit)
 {
@@ -392,7 +392,7 @@ static void DMF_SetSample(FModuleSample& rSample, const FModuleSong_XT::LSampleH
 
 // ----------------------------------------------------------------
 // Function:	DMF_ComputePitchFactors
-// Description:	Factor doubles every octave from 1024 at C-3, the table of X-Tracker in 16 bits
+// Description:	Build the X-Tracker pitch table with C-3 at 1024
 // ----------------------------------------------------------------
 static void DMF_ComputePitchFactors(uint16 aFactors[FModuleSong_XT::NUM_PITCHES])
 {
@@ -406,7 +406,7 @@ static void DMF_ComputePitchFactors(uint16 aFactors[FModuleSong_XT::NUM_PITCHES]
 
 // ----------------------------------------------------------------
 // Function:	LoadDMF
-// Description:	Reads the chunks the way X-Tracker 1.03 does, where the SEQU size of version 4 leaves out the loop
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleSongLoader::LoadDMF(FUniquePtr<FModuleSong>& rResult, FReader& rStream, const FModulePreferences&, FModuleInfo* pModuleInfo)
 {
@@ -457,6 +457,7 @@ bool FModuleSongLoader::LoadDMF(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 				LoopStart = File.Read16(Body);
 				LoopEnd = File.Read16(Body + 2);
 				OrdersPos += 4;
+				// Version 4 excludes both loop positions from the SEQU size
 				if (Version == 4)
 					Size += 4;
 				else
@@ -464,7 +465,7 @@ bool FModuleSongLoader::LoadDMF(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 			}
 			else
 			{
-				// Version 3 has a loop start, which is ignored
+				// Ignore the version 3 loop start
 				if (Version == 3)
 				{
 					OrdersPos += 2;

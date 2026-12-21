@@ -20,11 +20,13 @@ constexpr uint32 OPL_BUFFER_FRAMES = 256;
 
 // ----------------------------------------------------------------
 // Function:	FModuleAdlibVoice
-// Description:	Sets the registers the way ST3 starts the chip with an empty instrument on every channel
+// Description:	N/A
 // ----------------------------------------------------------------
 FModuleAdlibVoice::FModuleAdlibVoice()
 {
 	m_pChip = OPL2_Create();
+
+	// ST3 starts every channel with an empty instrument
 	m_aRegisters[0x01] = 0x20;
 
 	for (int i = 0; i < NUM_CHANNELS; i++)
@@ -257,7 +259,7 @@ void FModuleAdlibVoice::Write(int Register, uint8 Value)
 
 // ----------------------------------------------------------------
 // Function:	WriteVolume
-// Description:	Scales the attenuation of the carrier and of the modulator when the two are added the way ST3 does
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleAdlibVoice::WriteVolume(int iChannel)
 {
@@ -278,6 +280,7 @@ void FModuleAdlibVoice::WriteVolume(int iChannel)
 	const uint8* pRegisters = rChannel.m_pInstrument->m_aRegisters;
 	const int Offset = OPL_OPERATOR_OFFSET[iChannel];
 
+	// ST3 scales the modulator only in additive mode
 	if (pRegisters[10] & 1)
 		Write(0x40 + Offset, ScaleLevel(pRegisters[2]));
 

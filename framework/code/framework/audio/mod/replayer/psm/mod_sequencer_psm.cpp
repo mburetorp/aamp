@@ -43,7 +43,7 @@ void FModuleSequencer_PSM::CollectVirtualChannels(const FArray<FModuleChannel*>&
 
 // ----------------------------------------------------------------
 // Function:	SetStartOrder
-// Description:	Lines from the first play op of the sub song to the order are skipped
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleSequencer_PSM::SetStartOrder(int iOrder)
 {
@@ -189,7 +189,7 @@ int FModuleSequencer_PSM::AllocateVoice(int iPreferredVoice)
 
 // ----------------------------------------------------------------
 // Function:	StartVoice
-// Description:	Voice starts silent and keeps the rate until the channel sends them
+// Description:	N/A
 // ----------------------------------------------------------------
 int FModuleSequencer_PSM::StartVoice(int iSample, uint32 Position, int iPreferredVoice, uint8 Type2, uint8 Panning)
 {
@@ -220,12 +220,13 @@ int FModuleSequencer_PSM::StartVoice(int iSample, uint32 Position, int iPreferre
 
 // ----------------------------------------------------------------
 // Function:	RestartVoice
-// Description:	Voice plays the last sample again even if it was freed
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_PSM::RestartVoice(int iVoice, uint32 Position)
 {
 	if (iVoice != NO_VOICE)
 	{
+		// Reuse the last sample even after the voice was freed
 		LVoice& rVoice = m_aVoices[iVoice];
 		rVoice.m_Position = Position;
 		rVoice.m_Flags |= VOICE_FLAG_PLAYING;
@@ -298,10 +299,11 @@ void FModuleSequencer_PSM::DoPatternBreak()
 
 // ----------------------------------------------------------------
 // Function:	DoPatternLoop
-// Description:	Loop row and count are global and kept from pattern to pattern
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_PSM::DoPatternLoop(int Count)
 {
+	// Loop row and count persist across patterns
 	if (Count == 0)
 	{
 		m_LoopLine = m_CurLine;
@@ -363,10 +365,11 @@ void FModuleSequencer_PSM::GetVoiceLevels(const LVoice& Voice, int& rLevelL, int
 
 // ----------------------------------------------------------------
 // Function:	SetLine
-// Description:	Row past the pattern end is read as an empty row where MLPR reads a stale row
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_PSM::SetLine(int Line)
 {
+	// Use an empty row where MLPR reads stale data
 	m_CurLine = uint16(FMin(Line, int(m_NumLines)));
 }
 

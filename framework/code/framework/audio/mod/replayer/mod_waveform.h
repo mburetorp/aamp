@@ -38,7 +38,7 @@ public:
 	// Free memory
 	void Destroy();
 
-	// Returns pointer to the PCM data of a channel, which is nullptr for the right channel of a mono waveform
+	// Returns channel PCM data or nullptr for the right channel of a mono sample
 	const int16* GetPCM(int iChannel) const { return m_pPCM[iChannel]; }
 	// Returns true if the waveform has a right channel
 	bool IsStereo() const { return m_pPCM[1] != nullptr; }
@@ -50,7 +50,7 @@ public:
 	uint GetLoopStart() const { return m_LoopStart; }
 	// Returns the loop end sample position
 	uint GetLoopEnd() const { return m_LoopEnd; }
-	// Returns the sustain loop mode, which a voice plays until it is released
+	// Returns the sustain loop mode used until voice release
 	LLoopMode GetSustainLoopMode() const { return m_SustainLoopMode; }
 	// Returns the sustain loop start sample position
 	uint GetSustainLoopStart() const { return m_SustainLoopStart; }

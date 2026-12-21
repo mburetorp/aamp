@@ -10,7 +10,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleInstrument_FT2
-// Description:	N/A
+// Description:	Fasttracker II instrument
 // ----------------------------------------------------------------
 class FModuleInstrument_FT2 : public FModuleInstrument
 {
@@ -20,7 +20,7 @@ public:
 
 // ----------------------------------------------------------------
 // Class:		FModuleSong_FT2
-// Description:	Fast Tracker II .xm
+// Description:	Fasttracker II .xm
 // ----------------------------------------------------------------
 class FModuleSong_FT2 final : public FModuleSong
 {

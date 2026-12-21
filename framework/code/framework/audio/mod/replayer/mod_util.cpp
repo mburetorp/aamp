@@ -109,13 +109,14 @@ constexpr uint32 GUS_RATES[19] = { 44100, 41160, 38587, 36317, 34300, 32494, 308
 
 // ----------------------------------------------------------------
 // Function:	DecodeAdpcm
-// Description:	Data is a table of 16 signed deltas followed by two 4-bit table indices per byte, low nibble first
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleUtil::DecodeAdpcm(const uint8* pData, int nDataBytes, int8* pDest, int nSamples)
 {
 	if (nDataBytes < 16)
 		return;
 
+	// Each byte after the 16 signed deltas holds two indices with the low nibble first
 	const int8* pTable = (const int8*)pData;
 	const int nDecoded = FMin(nSamples, (nDataBytes - 16) * 2);
 
@@ -131,10 +132,11 @@ void FModuleUtil::DecodeAdpcm(const uint8* pData, int nDataBytes, int8* pDest, i
 
 // ----------------------------------------------------------------
 // Function:	GetImpulseTrackerName
-// Description:	Patches of 2.14 count the version up
+// Description:	N/A
 // ----------------------------------------------------------------
 FString FModuleUtil::GetImpulseTrackerName(const uint16 Version)
 {
+	// IT 2.14 patches raise the version
 	if (Version == 0x0215)
 		return "Impulse Tracker 2.14p1-2";
 	if (Version == 0x0216)
@@ -147,14 +149,14 @@ FString FModuleUtil::GetImpulseTrackerName(const uint16 Version)
 
 // ----------------------------------------------------------------
 // Function:	GetSchismTrackerName
-// Description:	Versions after 0.50 are the days since 2009-10-31 and version FFFh stores the days in the reserved field
+// Description:	N/A
 // ----------------------------------------------------------------
 FString FModuleUtil::GetSchismTrackerName(const uint16 Version, const uint32 Reserved)
 {
 	if (Version <= 0x050)
 		return FStringFormat("Schism Tracker 0.%.2x", Version);
 
-	// Date past the year 2100 is not a version
+	// FFFh uses the reserved field for days since 2009-10-31 and date past the year 2100 is not a version
 	const uint32 nDays = Version == 0xFFF ? Reserved : uint32(Version - 0x050);
 	if (nDays > 33000)
 		return "Schism Tracker";
@@ -178,10 +180,11 @@ FString FModuleUtil::GetSchismTrackerName(const uint16 Version, const uint32 Res
 
 // ----------------------------------------------------------------
 // Function:	GetOpenMPTName
-// Description:	Last two parts are left out when both are zero
+// Description:	N/A
 // ----------------------------------------------------------------
 FString FModuleUtil::GetOpenMPTName(const uint32 Version)
 {
+	// Omit the last two parts if both are zero
 	if ((Version & 0xFFFF) == 0)
 		return FStringFormat("OpenMPT %x.%.2x", Version >> 24, (Version >> 16) & 0xFF);
 

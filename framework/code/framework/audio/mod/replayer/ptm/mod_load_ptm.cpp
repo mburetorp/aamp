@@ -67,7 +67,7 @@ static FString PTM_ReadName(const uint8* p, const int MaxLength)
 
 // ----------------------------------------------------------------
 // Function:	PTM_LoadPattern
-// Description:	E1x, E2x, EAx and EBx become 1Fx, 2Fx, AxF and AFx like in PolyTracker
+// Description:	N/A
 // ----------------------------------------------------------------
 static void PTM_LoadPattern(const FArray<uint8>& File, uint32 Pos, const int nChannels, FModulePattern& rPattern, int& rnBadNotes, int& rnBadChannels, bool& rbReverse)
 {
@@ -123,6 +123,7 @@ static void PTM_LoadPattern(const FArray<uint8>& File, uint32 Pos, const int nCh
 			uint8 Param = pFile[Pos + 1];
 			Pos += 2;
 
+			// Convert E1x, E2x, EAx and EBx to 1Fx, 2Fx, AxF and AFx
 			if (Effect == FModuleChannel_Poly::EFFECT_EXTENDED)
 			{
 				switch (Param >> 4)
@@ -173,7 +174,7 @@ static void PTM_LoadPattern(const FArray<uint8>& File, uint32 Pos, const int nCh
 
 // ----------------------------------------------------------------
 // Function:	PTM_LoadSample
-// Description:	Data is byte deltas, also for 16-bit samples. N plays a reversed copy
+// Description:	N/A
 // ----------------------------------------------------------------
 static void PTM_LoadSample(const FArray<uint8>& File, const uint8* pInstrument, FModuleSong_Poly::LInstrumentHeader& rHeader, FModuleInstrument& rInstrument,
 	FArray<FUniquePtr<FModuleSample>>& rSamples, const bool bDelta, const bool bReverse, bool& rbTruncated)

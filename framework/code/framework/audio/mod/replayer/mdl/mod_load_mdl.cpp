@@ -139,7 +139,7 @@ struct MDL_BitReader
 		return Value;
 	}
 
-	// Returns the size of a delta, 3 bits after a 1 bit or 8 + 16 for each 0 bit before a 1 bit and 4 more bits
+	// Returns the decoded delta magnitude
 	uint8 ReadDeltaSize()
 	{
 		if (Read(1) != 0)
@@ -193,7 +193,7 @@ static FString MDL_ReadName(const uint8* p, const int MaxLength)
 
 // ----------------------------------------------------------------
 // Function:	MDL_FindBlocks
-// Description:	Digitrakker stops after 11 blocks it knows
+// Description:	N/A
 // ----------------------------------------------------------------
 static void MDL_FindBlocks(const uint8* pFile, const uint32 FileSize, MDL_Block aBlocks[MDL_NUM_BLOCKS])
 {
@@ -225,7 +225,7 @@ static void MDL_FindBlocks(const uint8* pFile, const uint32 FileSize, MDL_Block 
 
 // ----------------------------------------------------------------
 // Function:	MDL_UnpackTrack
-// Description:	Repeat command at the start of a track and a copy of a later row are empty
+// Description:	N/A
 // ----------------------------------------------------------------
 static void MDL_UnpackTrack(const uint8* pData, const uint32 Size, FArray<uint8>& rTrack)
 {
@@ -272,10 +272,11 @@ static void MDL_UnpackTrack(const uint8* pData, const uint32 Size, FArray<uint8>
 
 // ----------------------------------------------------------------
 // Function:	MDL_LoadTracks
-// Description:	Track 0 and the tracks past the ones of the file are empty
+// Description:	N/A
 // ----------------------------------------------------------------
 static void MDL_LoadTracks(const MDL_Block& Block, FArray<FArray<uint8>>& rTracks)
 {
+	// Track 0 represents an empty track
 	rTracks.SetNum(1);
 	MDL_UnpackTrack(nullptr, 0, rTracks[0]);
 
@@ -296,7 +297,7 @@ static void MDL_LoadTracks(const MDL_Block& Block, FArray<FArray<uint8>>& rTrack
 
 // ----------------------------------------------------------------
 // Function:	MDL_LoadPatternTracks
-// Description:	Each pattern has a track for each channel, 32 in the old format
+// Description:	N/A
 // ----------------------------------------------------------------
 static void MDL_LoadPatternTracks(const MDL_Block& Block, const bool bOld, FArray<MDL_PatternTracks>& rPatterns)
 {
@@ -316,6 +317,7 @@ static void MDL_LoadPatternTracks(const MDL_Block& Block, const bool bOld, FArra
 			if (Pos + MDL_OLD_PATTERN_SIZE > Block.m_Size)
 				break;
 
+			// Old patterns always have 32 tracks
 			for (int iChannel = 0; iChannel < FModuleSong_DT::MAX_CHANNELS; iChannel++)
 				Pattern.m_aTracks[iChannel] = MDL_Read16(pPattern + iChannel * 2);
 
@@ -347,7 +349,7 @@ static void MDL_LoadPatternTracks(const MDL_Block& Block, const bool bOld, FArra
 
 // ----------------------------------------------------------------
 // Function:	MDL_CountChannels
-// Description:	Channels are the ones up to the last one that is on
+// Description:	Count channels through the last enabled channel
 // ----------------------------------------------------------------
 static int MDL_CountChannels(const uint8 aPans[FModuleSong_DT::MAX_CHANNELS])
 {
@@ -363,7 +365,7 @@ static int MDL_CountChannels(const uint8 aPans[FModuleSong_DT::MAX_CHANNELS])
 
 // ----------------------------------------------------------------
 // Function:	MDL_TurnOffUnusedChannels
-// Description:	Channels after the last one with data in a pattern are turned off
+// Description:	Disable trailing channels with no pattern data
 // ----------------------------------------------------------------
 static void MDL_TurnOffUnusedChannels(const FArray<MDL_PatternTracks>& Patterns, const FArray<FArray<uint8>>& Tracks, uint8 aPans[FModuleSong_DT::MAX_CHANNELS])
 {
@@ -408,7 +410,7 @@ static bool MDL_HasSampleStatus(const uint8* pCell)
 
 // ----------------------------------------------------------------
 // Function:	MDL_MakeNote
-// Description:	Shows the first column or else the second, with G - L after F
+// Description:	Choose the first nonempty effect column for display
 // ----------------------------------------------------------------
 static FModuleNote MDL_MakeNote(const uint8* pCell, const int Index)
 {
@@ -441,7 +443,7 @@ static FModuleNote MDL_MakeNote(const uint8* pCell, const int Index)
 
 // ----------------------------------------------------------------
 // Function:	MDL_LoadPattern
-// Description:	Copies the tracks into the cells of the replayer and makes the notes to show
+// Description:	Build pattern cells and display notes from tracks
 // ----------------------------------------------------------------
 static void MDL_LoadPattern(const MDL_PatternTracks& Pattern, const FArray<FArray<uint8>>& Tracks, const int nChannels, FModulePattern& rPattern, FArray<uint8>& rCells, bool& rbSampleStatus)
 {
@@ -478,7 +480,7 @@ static void MDL_LoadPattern(const MDL_PatternTracks& Pattern, const FArray<FArra
 
 // ----------------------------------------------------------------
 // Function:	MDL_LoadOrders
-// Description:	Order of a pattern that is not loaded plays pattern 0
+// Description:	N/A
 // ----------------------------------------------------------------
 static void MDL_LoadOrders(const uint8* pOrders, const int nOrders, const int nPatterns, uint16* pSongOrders)
 {
@@ -488,6 +490,7 @@ static void MDL_LoadOrders(const uint8* pOrders, const int nOrders, const int nP
 		pSongOrders[i] = pOrders[i];
 		if (pSongOrders[i] >= nPatterns)
 		{
+			// Substitute pattern 0 for missing patterns
 			pSongOrders[i] = 0;
 			nBadOrders++;
 		}
@@ -499,7 +502,7 @@ static void MDL_LoadOrders(const uint8* pOrders, const int nOrders, const int nP
 
 // ----------------------------------------------------------------
 // Function:	MDL_LoadInstruments
-// Description:	Returns the highest instrument number, where the entries of an instrument can run into the next one
+// Description:	Returns the highest instrument number
 // ----------------------------------------------------------------
 static int MDL_LoadInstruments(const MDL_Block& Block, uint8* pInstrumentMemory, const uint32 MemorySize)
 {
@@ -525,6 +528,7 @@ static int MDL_LoadInstruments(const MDL_Block& Block, uint8* pInstrumentMemory,
 		const uint32 Size = FMin(uint32(MDL_INSTRUMENT_HEADER_SIZE - 2 + Block.m_pData[Pos + 1] * FModuleSong_DT::INSTRUMENT_ENTRY_SIZE), Block.m_Size - Pos - 2);
 		const uint32 Address = uint32((Number - 1) & 0xFF) * FModuleSong_DT::INSTRUMENT_SIZE;
 
+		// Instrument entries can overlap the next instrument
 		FMemory::Copy(pInstrumentMemory + Address, Block.m_pData + Pos + 2, FMin(Size, MemorySize - Address));
 		nInstruments = FMax(nInstruments, int(Number));
 		Pos += 2 + Size;
@@ -535,10 +539,11 @@ static int MDL_LoadInstruments(const MDL_Block& Block, uint8* pInstrumentMemory,
 
 // ----------------------------------------------------------------
 // Function:	MDL_LoadEnvelopes
-// Description:	Envelopes not in the file are the default envelope of their kind
+// Description:	N/A
 // ----------------------------------------------------------------
 static void MDL_LoadEnvelopes(const MDL_Block& Block, const uint8 aDefault[FModuleSong_DT::ENVELOPE_SIZE], uint8 aEnvelopes[][FModuleSong_DT::ENVELOPE_SIZE])
 {
+	// Use default envelopes for missing entries
 	for (int i = 0; i < FModuleSong_DT::MAX_ENVELOPES; i++)
 		FMemory::Copy(aEnvelopes[i], aDefault, FModuleSong_DT::ENVELOPE_SIZE);
 
@@ -559,7 +564,7 @@ static void MDL_LoadEnvelopes(const MDL_Block& Block, const uint8 aDefault[FModu
 
 // ----------------------------------------------------------------
 // Function:	MDL_LoadSampleHeaders
-// Description:	In the old format each sample is also the instrument of the same number. Returns the highest of these instruments
+// Description:	Returns the highest instrument number created from old-format samples
 // ----------------------------------------------------------------
 static int MDL_LoadSampleHeaders(const MDL_Block& Block, const bool bOld, FModuleSong_DT::LSampleHeader* pHeaders, uint8* pInstrumentMemory)
 {
@@ -609,7 +614,7 @@ static int MDL_LoadSampleHeaders(const MDL_Block& Block, const bool bOld, FModul
 
 // ----------------------------------------------------------------
 // Function:	MDL_UnpackSample
-// Description:	Each byte adds a packed delta and 16-bit samples have a raw low byte
+// Description:	N/A
 // ----------------------------------------------------------------
 static void MDL_UnpackSample(const uint8* pData, const uint32 Size, const bool b16Bit, FArray<uint8>& rBytes)
 {
@@ -620,6 +625,7 @@ static void MDL_UnpackSample(const uint8* pData, const uint32 Size, const bool b
 	uint8 Delta = 0;
 	for (int i = 0; i < rBytes.GetNum(); i++)
 	{
+		// Low bytes of 16-bit samples are stored uncompressed
 		if (b16Bit && (i & 1) == 0)
 		{
 			rBytes[i] = Reader.Read(8);
@@ -635,7 +641,7 @@ static void MDL_UnpackSample(const uint8* pData, const uint32 Size, const bool b
 
 // ----------------------------------------------------------------
 // Function:	MDL_ReadSampleData
-// Description:	Returns the position of the next sample, where a packed sample follows the packed size
+// Description:	Returns the file position after the sample
 // ----------------------------------------------------------------
 static uint32 MDL_ReadSampleData(const MDL_Block& Block, const uint32 Pos, const FModuleSong_DT::LSampleHeader& Header, FArray<uint8>& rBytes, bool& rbTruncated)
 {
@@ -688,7 +694,7 @@ static void MDL_SetSampleData(FModuleSample& rSample, const FArray<uint8>& Bytes
 
 // ----------------------------------------------------------------
 // Function:	MDL_SetSampleLoop
-// Description:	Loop ends at the loop end or the last byte, whichever comes first
+// Description:	N/A
 // ----------------------------------------------------------------
 static void MDL_SetSampleLoop(FModuleSample& rSample, const FModuleSong_DT::LSampleHeader& Header, const FModuleSong_DT::LSampleVariant Variant, int& rnBadLoops)
 {
@@ -700,6 +706,7 @@ static void MDL_SetSampleLoop(FModuleSample& rSample, const FModuleSong_DT::LSam
 	if (!bLoop)
 		return;
 
+	// Limit the loop to the last sample byte
 	const uint32 LastByte = Header.m_Length - 1;
 	const uint32 End = Header.m_LoopLength != 0 ? FMin(LastByte, Header.m_LoopStart + Header.m_LoopLength) : LastByte;
 
@@ -722,7 +729,7 @@ static void MDL_SetSampleLoop(FModuleSample& rSample, const FModuleSong_DT::LSam
 
 // ----------------------------------------------------------------
 // Function:	MDL_LoadSamples
-// Description:	Samples follow in number order, with a copy for each loop variant when E8x is used
+// Description:	N/A
 // ----------------------------------------------------------------
 static void MDL_LoadSamples(const MDL_Block& Block, const FModuleSong_DT::LSampleHeader* pHeaders, const bool bSampleVariants, FArray<FUniquePtr<FModuleSample>>& rSamples)
 {
@@ -748,6 +755,7 @@ static void MDL_LoadSamples(const MDL_Block& Block, const FModuleSong_DT::LSampl
 
 		Pos = MDL_ReadSampleData(Block, Pos, Header, Bytes, bTruncated);
 
+		// E8x needs a sample copy for each loop variant
 		for (int Variant = 0; Variant < nVariants; Variant++)
 		{
 			FModuleSample& rSample = *rSamples[i + Variant * FModuleSong_DT::MAX_SAMPLES];
@@ -853,7 +861,7 @@ bool FModuleSongLoader::LoadMDL(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 
 	MDL_LoadSamples(aBlocks[MDL_BLOCK_SAMPLES], rSong.m_aSampleHeaders, bSampleVariants, rSong.m_Samples);
 
-	// Every instrument plays every sample, which the channel picks
+	// Channel selects the sample for any instrument
 	rSong.AllocateInstruments<FModuleInstrument>(FModuleSong_DT::MAX_INSTRUMENTS);
 	for (FUniquePtr<FModuleInstrument>& rInstrument : rSong.m_Instruments)
 	{

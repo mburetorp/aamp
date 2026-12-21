@@ -55,10 +55,11 @@ bool FModuleSequencer_MT::SetStartOrder(int iOrder)
 
 // ----------------------------------------------------------------
 // Function:	ResetRow
-// Description:	MultiTracker counts the ticks of a row from 1, so the last one runs before the next row
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleSequencer_MT::ResetRow()
 {
+	// MultiTracker runs the final tick before reading the next row
 	m_RowTickCounter = uint8(m_bTickDue ? m_pState->GetSpeed() : 0);
 
 	if (!m_bPatternBreak)
@@ -76,10 +77,11 @@ bool FModuleSequencer_MT::ResetRow()
 
 // ----------------------------------------------------------------
 // Function:	DoSetTempo
-// Description:	F00 does nothing
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_MT::DoSetTempo(const uint8 Param)
 {
+	// F00 does nothing
 	if (Param == 0)
 		return;
 
@@ -100,21 +102,23 @@ void FModuleSequencer_MT::DoSetTempo(const uint8 Param)
 
 // ----------------------------------------------------------------
 // Function:	DoPatternJump
-// Description:	Order past the order list jumps to order 0
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_MT::DoPatternJump(const int iOrder)
 {
 	m_bPatternBreak = true;
+	// Invalid orders jump to order 0
 	m_PatternBreakOrder = iOrder < GetSong()->GetNumOrders() ? iOrder : 0;
 	m_PatternBreakRow = 0;
 }
 
 // ----------------------------------------------------------------
 // Function:	DoPatternBreak
-// Description:	Goes to the next order even after a jump and a row past the pattern breaks to row 0
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_MT::DoPatternBreak(const int Row)
 {
+	// Invalid rows break to row 0 and a break overrides any earlier jump
 	m_bPatternBreak = true;
 	m_PatternBreakRow = Row < FModuleSong_MT::NUM_ROWS ? Row : 0;
 	m_PatternBreakOrder = -1;
@@ -122,10 +126,11 @@ void FModuleSequencer_MT::DoPatternBreak(const int Row)
 
 // ----------------------------------------------------------------
 // Function:	DoPatternDelay
-// Description:	EEx waits x - 1 rows, so EE0 and EE1 wait for none
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_MT::DoPatternDelay(const int nRows)
 {
+	// EEx adds x - 1 rows if x exceeds 1
 	m_PatternDelay = FMax(nRows - 1, 0);
 }
 
@@ -140,7 +145,7 @@ void FModuleSequencer_MT::ResetPatternDelayRow()
 
 // ----------------------------------------------------------------
 // Function:	SetRowTiming
-// Description:	Rows last as long as on GUS, in speed ticks or in GUS ticks rounded after a BPM
+// Description:	Match the row duration to GUS timer
 // ----------------------------------------------------------------
 void FModuleSequencer_MT::SetRowTiming()
 {

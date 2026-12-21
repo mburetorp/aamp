@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleSequencer_PSM16
-// Description:	Following MASI Line Processing Routines v3.03b (LPR)
+// Description:	MASI LPR sequencer
 // ----------------------------------------------------------------
 class FModuleSequencer_PSM16 : public FModuleSequencer
 {
@@ -28,40 +28,40 @@ public:
 	FModuleSequencer_PSM16(const FModuleSong* pSong, FModuleState* pState);
 	~FModuleSequencer_PSM16() = default;
 
-	// Creates a MASI PSM16 channel
+	// Create a MASI PSM16 channel
 	virtual FModuleChannel* CreateChannel() override;
-	// Gives the channels the pans of the song
+	// Apply song panning to each channel
 	virtual void CollectVirtualChannels(const FArray<FModuleChannel*>& Channels, FArray<FModuleVirtualChannel*>& rVirtualChannels) override;
 
-	// Loads the pattern of the order the way LPR starts a song
+	// Set starting order to iOrder
 	virtual bool SetStartOrder(int iOrder) override;
-	// First row of a section is read without a step
+	// Read the first section row without advancing
 	virtual bool ResetRow() override;
-	// Steps the row on tick 0 the way LPR does. Returns true if the row repeats with only the effects
+	// Advance the delay, returns true if the row repeats
 	virtual bool StepPatternDelay() override;
 	// Returns false when the song has ended, else the row past the pattern end is read as an empty row
 	virtual bool SetNextOrder() override;
 	// Returns the global pattern loop in one value
 	virtual uint32 GetPatternLoopState() const override;
 
-	// Effect: Sets the speed, 0 is ignored
+	// Set speed if nonzero
 	void DoSetSpeed(int Speed);
-	// Effect: Sets the tempo (BPM)
+	// Set tempo (BPM)
 	void DoSetTempo(int Tempo);
-	// Effect: Jumps to an order after the row
+	// Jump to an order after the row
 	void DoPatternJump(int iOrder);
-	// Effect: Breaks to a row of the next order after the row
+	// Break to a row in the next order
 	void DoPatternBreak(int Row);
-	// Effect: Sets the loop row or jumps back to it
+	// Set the loop row or jump back to it
 	void DoPatternLoop(int Count);
-	// Effect: Repeats the effects of the row
+	// Repeat the effects of the row
 	void DoPatternDelay(int Delay);
 
 	// Returns the song
 	const FModuleSong_PSM16* GetSong() const { return m_pSong; }
 
 private:
-	// Loads the pattern of the order index at the break row. Returns false if the section ends
+	// Load the pattern at the break row, returns false at section end
 	bool EnterOrder();
 
 private:

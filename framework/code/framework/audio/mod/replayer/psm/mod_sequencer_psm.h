@@ -13,7 +13,7 @@ class FModuleChannel_PSM;
 
 // ----------------------------------------------------------------
 // Class:		FModuleSequencer_PSM
-// Description:	Following MASI Line Processing Routines v3.50 (MLPR)
+// Description:	MASI MLPR sequencer
 // ----------------------------------------------------------------
 class FModuleSequencer_PSM : public FModuleSequencer
 {
@@ -75,46 +75,46 @@ public:
 	FModuleSequencer_PSM(const FModuleSong* pSong, FModuleState* pState);
 	~FModuleSequencer_PSM() = default;
 
-	// Creates a MASI channel
+	// Create a MASI channel
 	virtual FModuleChannel* CreateChannel() override;
 	// Collect one virtual channel per song channel in index order
 	virtual void CollectVirtualChannels(const FArray<FModuleChannel*>& Channels, FArray<FModuleVirtualChannel*>& rVirtualChannels) override;
 
-	// Runs the script of the sub song of the order up to the first play op and goes on at the order from there
+	// Set starting order to iOrder
 	virtual bool SetStartOrder(int iOrder) override;
-	// First row of a section is read without a step
+	// Read the first section row without advancing
 	virtual bool ResetRow() override;
-	// Steps the row on tick 0 the way MLPR does. Returns true if the row is not read, which is a repeated row or the end of the section
+	// Advance the delay, returns true if the row repeats
 	virtual bool StepPatternDelay() override;
-	// Returns false when the script has ended, else the clamped row past the pattern end is read as an empty row
+	// Returns false when the script ends
 	virtual bool SetNextOrder() override;
-	// Updates the channels from their voices
+	// Update the channels from their voices
 	virtual void ProcessVirtualChannels() override;
 	// Returns the global pattern loop in one value
 	virtual uint32 GetPatternLoopState() const override;
 
-	// Driver: Allocates the first free voice, else the preferred voice. Returns NO_VOICE if there is none
+	// Allocate a voice, returns NO_VOICE if none is available
 	int AllocateVoice(int iPreferredVoice);
-	// Driver: Starts a sample at a position on a new voice. Returns the voice or NO_VOICE if the sample has no data
+	// Start a sample at the given offset, returns NO_VOICE on failure
 	int StartVoice(int iSample, uint32 Position, int iPreferredVoice, uint8 Type2, uint8 Panning);
-	// Driver: Restarts a voice at a position
+	// Restart a voice at a position
 	void RestartVoice(int iVoice, uint32 Position);
-	// Driver: Stops and frees a voice
+	// Stop and free a voice
 	void FreeVoice(int iVoice);
-	// Driver: Sets the volume of a voice, NO_VOLUME leaves it
+	// Set voice volume unless given NO_VOLUME
 	void SetVoiceVolume(int iVoice, uint8 Volume);
-	// Driver: Sets the rate of a voice
+	// Set voice rate
 	void SetVoiceRate(int iVoice, uint32 Rate);
 
-	// Effect: Sets the speed, 0 is ignored
+	// Set speed if nonzero
 	void DoSetSpeed(int Speed);
-	// Effect: Sets the tempo (BPM)
+	// Set tempo (BPM)
 	void DoSetTempo(int Tempo);
-	// Effect: Breaks to the next pattern of the script after the row
+	// Continue with the next pattern in the script
 	void DoPatternBreak();
-	// Effect: Sets the loop row or jumps back to it
+	// Set the loop row or jump back to it
 	void DoPatternLoop(int Count);
-	// Effect: Repeats the effects of the row
+	// Repeat the effects of the row
 	void DoPatternDelay(int Delay);
 
 	// Returns the sample number an instrument maps to
@@ -132,11 +132,11 @@ public:
 	static void GetVoiceLevels(const LVoice& Voice, int& rLevelL, int& rLevelR);
 
 private:
-	// Sets the current row, clamped to the rows of the pattern
+	// Clamp the requested row to the pattern
 	void SetLine(int Line);
-	// Runs script lines up to the next play op. Returns false if the script ended
+	// Run up to the next play command, returns false at script end
 	bool RunScript();
-	// Runs a play op. Returns false if it could not enter the order
+	// Run a play command, returns false on failure
 	bool RunPlayOp(const FModuleSong_PSM::LLine& Line);
 
 private:

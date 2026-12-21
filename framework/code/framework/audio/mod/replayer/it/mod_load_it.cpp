@@ -4,7 +4,7 @@
 // Supported extensions:
 // - Up to 255 instruments and samples (IT2 has 99)
 // - Patterns of 1 - 1024 rows (IT2 edits 32 - 200)
-// - Stereo samples (sample flag bit 2), which IT2 plays the left channel of
+// - Stereo samples (bit 2) with left channel playback in IT2
 // - ModPlug ADPCM samples (convert 0xFF) of 8-bit mono samples
 //
 // Non-supported extensions:
@@ -329,7 +329,7 @@ static void IT_WriteWord(uint8* pData, const uint16 Value)
 
 // ----------------------------------------------------------------
 // Function:	IT_Fetch
-// Description:	Returns nBytes little endian bytes of a compressed block with zeros past the end
+// Description:	Read a little-endian value and pad missing bytes with zeros
 // ----------------------------------------------------------------
 static uint32 IT_Fetch(const uint8* pSrc, const uint32 nSrc, const uint32 iSrc, const uint32 nBytes)
 {
@@ -346,7 +346,7 @@ static uint32 IT_Fetch(const uint8* pSrc, const uint32 nSrc, const uint32 iSrc, 
 
 // ----------------------------------------------------------------
 // Function:	IT_Decompress8
-// Description:	Decompresses a block of IT214 8-bit data and returns the number of samples that are not truncated
+// Description:	Decode IT214 8-bit data, returns the number of complete samples
 // ----------------------------------------------------------------
 static uint32 IT_Decompress8(uint8* pDst, const uint32 nDst, const uint8* pSrc, const uint32 nSrc)
 {
@@ -445,7 +445,7 @@ static uint32 IT_Decompress8(uint8* pDst, const uint32 nDst, const uint8* pSrc, 
 
 // ----------------------------------------------------------------
 // Function:	IT_Decompress16
-// Description:	Decompresses a block of IT214 16-bit data and returns the number of samples that are not truncated
+// Description:	Decode IT214 16-bit data, returns the number of complete samples
 // ----------------------------------------------------------------
 static uint32 IT_Decompress16(uint8* pDst, const uint32 nDst, const uint8* pSrc, const uint32 nSrc)
 {
@@ -546,7 +546,7 @@ static uint32 IT_Decompress16(uint8* pDst, const uint32 nDst, const uint8* pSrc,
 
 // ----------------------------------------------------------------
 // Function:	IT_ReadSampleData
-// Description:	Reads and converts one channel of sample data in chunks the way IT2 does and returns false if it is truncated
+// Description:	Read and convert one sample channel, returns false for truncated data
 // ----------------------------------------------------------------
 static bool IT_ReadSampleData(FReader& rStream, const IT_Sample& ITSample, const int nSamples, FArray<uint8>& rSampleData)
 {
@@ -647,7 +647,7 @@ static bool IT_ReadSampleData(FReader& rStream, const IT_Sample& ITSample, const
 				FSwap(pChunk[i * 2], pChunk[i * 2 + 1]);
 		}
 
-		// Delta values, which IT2 also converts in uncompressed data
+		// IT2 decodes deltas even in uncompressed samples
 		if (Convert & (IT_CONVERT_DELTA | IT_CONVERT_BYTE_DELTA))
 		{
 			if (b16Bit && !(Convert & IT_CONVERT_BYTE_DELTA))
@@ -750,7 +750,7 @@ static void IT_LoadSampleData(FReader& rStream, const IT_Sample& ITSample, const
 		return;
 	}
 
-	// Stereo sample stores the left channel and then the right one, which restarts the decompression and the delta conversion
+	// Restart decompression and delta decoding for the right channel
 	FArray<uint8> LeftData;
 	FArray<uint8> RightData;
 	const bool bLeftComplete = IT_ReadSampleData(rStream, ITSample, rSample.m_nSamples, LeftData);
@@ -865,7 +865,7 @@ static bool IT_LoadSample(FReader& rStream, FModuleSample& rSample, FString& rNa
 		return true;
 	}
 
-	// IT2 loads the data of pointer 0 from the file header, which is skipped here
+	// Skip null pointers where IT2 reads the file header
 	if (ITSample.m_SamplePointer == 0)
 		return true;
 
@@ -1030,7 +1030,7 @@ static sint8 IT_GetNoteNumber(const uint8 Note)
 
 // ----------------------------------------------------------------
 // Function:	IT_GetEnvelope
-// Description:	Converts an envelope, the pitch envelope can control the filter
+// Description:	N/A
 // ----------------------------------------------------------------
 static void IT_GetEnvelope(const IT_Envelope& ITEnvelope, FModuleInstrument::LEnvelope& rEnvelope, const bool bSigned, const bool bPitch)
 {
@@ -1103,7 +1103,7 @@ static void IT_GetInstrument(const IT_Instrument& ITInstrument, FModuleInstrumen
 	IT_GetEnvelope(ITInstrument.m_aEnvelopes[1], rInstrument.m_PanningEnvelope, true, false);
 	IT_GetEnvelope(ITInstrument.m_aEnvelopes[2], rInstrument.m_PitchEnvelope, true, true);
 
-	// Keyboard stores a note and sample number for each note. Sample 0 plays no sample and IT2 plays a note out of range as a note off, cut or fade like a pattern does
+	// Map keys to notes and samples, treating sample 0 as silent and invalid notes as off
 	for (int i = 0; i < F_MOD_MAX_NOTES; i++)
 	{
 		const uint8 Sample = ITInstrument.m_aKeyboard[i * 2 + 1];
@@ -1133,7 +1133,7 @@ static void IT_AddRow(FArray<FModuleNote>& rNotes, FModuleNote aRow[F_MOD_MAX_CH
 
 // ----------------------------------------------------------------
 // Function:	IT_LoadPattern
-// Description:	Decodes a pattern and expands the cells that reuse the last values of a channel
+// Description:	Decode a pattern and restore reused channel values
 // ----------------------------------------------------------------
 static bool IT_LoadPattern(FReader& rStream, FArray<FModuleNote>& rNotes, int& rnRows, int& rnChannels, IT_PatternWarnings& rWarnings)
 {
@@ -1163,7 +1163,7 @@ static bool IT_LoadPattern(FReader& rStream, FArray<FModuleNote>& rNotes, int& r
 	int iData = 0;
 	int Row = 0;
 
-	// Some trackers end the data before the last row, which leaves the rest of the rows empty
+	// Leave trailing rows empty if pattern data ends early
 	while (Row < nRows && iData < nRead)
 	{
 		const uint8 ChannelVariable = Data[iData++];
@@ -1314,7 +1314,7 @@ static bool IT_LoadPattern(FReader& rStream, FArray<FModuleNote>& rNotes, int& r
 
 // ----------------------------------------------------------------
 // Function:	IT_GetTrackerHints
-// Description:	Reads the parts of the file outside the header that trackers write differently
+// Description:	Collect tracker identification hints outside the header
 // ----------------------------------------------------------------
 static void IT_GetTrackerHints(FReader& rStream, const IT_Header& Header, const FArray<uint32>& InstrumentPointers, const FArray<uint32>& SamplePointers, const FArray<uint32>& PatternPointers, IT_TrackerHints& rHints)
 {
@@ -1335,12 +1335,13 @@ static void IT_GetTrackerHints(FReader& rStream, const IT_Header& Header, const 
 				FirstData = FMin(FirstData, fint(Pointer));
 		}
 	};
+
 	FindFirstData(InstrumentPointers);
 	FindFirstData(SamplePointers);
 	FindFirstData(PatternPointers);
+
 	if ((Header.m_Special & IT_SPECIAL_MESSAGE) && Header.m_MessageOffset != 0)
 		FirstData = FMin(FirstData, fint(Header.m_MessageOffset));
-
 	if (PatternPointers.GetNum() > 0 && SamplePointers.GetNum() > 0)
 		rHints.m_bPatternsFirst = PatternPointers[0] != 0 && PatternPointers[0] < SamplePointers[0];
 	if (InstrumentPointers.GetNum() >= 2)
@@ -1375,7 +1376,7 @@ static void IT_GetTrackerHints(FReader& rStream, const IT_Header& Header, const 
 		}
 	}
 
-	// Some trackers set the edit history flag without writing it, so it only counts when it ends before the first data
+	// Accept flagged edit history only if it ends before the first data block
 	uint16 nEntries = 0;
 	const bool bEntries = rStream.Seek(FSeekOrigin::BEGIN, Position) && rStream.ReadLE(nEntries);
 	if (Header.m_Special & IT_SPECIAL_EDIT_HISTORY)
@@ -1398,7 +1399,7 @@ static void IT_GetTrackerHints(FReader& rStream, const IT_Header& Header, const 
 	if ((Header.m_Flags & IT_FLAG_EMBEDDED_MIDI_CONFIGURATION) || (Header.m_Special & IT_SPECIAL_MIDI_CONFIGURATION))
 		Position += FModuleSequencer_IT::MIDI_CONFIGURATION_SIZE;
 
-	// ModPlug Tracker and OpenMPT write pattern names, channel names and plugins as chunks before the first data and BeRoTracker writes a MODU chunk
+	// ModPlug and OpenMPT store name and plugin chunks before the data and BeRoTracker adds MODU
 	const fint ChunkEnd = Position <= FirstData ? FirstData : FileSize;
 	const auto IsDigit = [](const char c) { return c >= '0' && c <= '9'; };
 	uint32 Id;
@@ -1452,7 +1453,7 @@ static void IT_GetTrackerHints(FReader& rStream, const IT_Header& Header, const 
 
 // ----------------------------------------------------------------
 // Function:	IT_GetTrackerName
-// Description:	Identifies the tracker from the version fields, the header values that it writes and the hints
+// Description:	Identify the tracker from the header and file layout
 // ----------------------------------------------------------------
 static FString IT_GetTrackerName(const IT_Header& Header, const IT_TrackerHints& Hints)
 {
@@ -1470,7 +1471,7 @@ static FString IT_GetTrackerName(const IT_Header& Header, const IT_TrackerHints&
 			return FStringFormat("pyIT %x.%.2x", Version >> 8, Version & 0xFF);
 		case 5:
 		{
-			// OpenMPT writes OMPT in the reserved field unless it saves for IT, when the field holds the rest of the version from 1.29
+			// OpenMPT normally writes OMPT in the reserved field but IT exports since 1.29 store version details
 			if (Header.m_Reserved == IT_ID_OMPT)
 				return FModuleUtil::GetOpenMPTName(uint32(Version) << 16);
 
@@ -1507,7 +1508,7 @@ static FString IT_GetTrackerName(const IT_Header& Header, const IT_TrackerHints&
 	if (Hints.m_bBeRoTracker)
 		return "BeRoTracker";
 
-	// OpenMPT 1.17.02.26 - 1.18 writes 888h in either version field and MPTM modules of these versions have higher versions
+	// OpenMPT 1.17.02.26 - 1.18 writes 888h in either version field except for higher MPTM versions
 	if (CreatedWith == 0x0888 || CompatibleWith == 0x0888)
 		return "OpenMPT 1.17 - 1.18";
 	if (CreatedWith > 0x0888)
@@ -1519,7 +1520,7 @@ static FString IT_GetTrackerName(const IT_Header& Header, const IT_TrackerHints&
 	if (CreatedWith == 0x0300 && CompatibleWith == 0x0300 && !bReserved && Header.m_nOrders == 256 && Header.m_PanningSeparation == 128 && Header.m_PitchWheelDepth == 0)
 		return "OpenMPT 1.17.02.20 - 1.17.02.25";
 
-	// OpenMPT 1.17 saves for IT like ModPlug Tracker 1.09 - 1.16 but without ModPlug chunks, an end order at the end of the order list or channel pans of 255
+	// IT exports from OpenMPT 1.17 omit ModPlug chunks, a final end order and pan 255 unlike ModPlug 1.09 - 1.16
 	if (CreatedWith == 0x0217 && CompatibleWith == 0x0200 && !bReserved)
 	{
 		bool bUnusedChannelPan = false;
@@ -1550,7 +1551,7 @@ static FString IT_GetTrackerName(const IT_Header& Header, const IT_TrackerHints&
 		if (CreatedWith == 0x0202 && Hints.m_bPatternsFirst)
 			return "ModPlug Tracker 1.0 pre-alpha / alpha";
 
-		// Alpha 5 sets neither the pattern highlight nor the edit history flag and beta 2 stores the instruments 557 bytes apart
+		// Alpha 5 lacks pattern highlights and edit history flags while beta 2 spaces instruments 557 bytes apart
 		if (CreatedWith == 0x0214)
 		{
 			if ((Header.m_Special & (IT_SPECIAL_PATTERN_HIGHLIGHT | IT_SPECIAL_EDIT_HISTORY)) == 0)
@@ -1579,7 +1580,7 @@ static FString IT_GetTrackerName(const IT_Header& Header, const IT_TrackerHints&
 	if (Hints.m_bUNMO3)
 		return "UNMO3";
 
-	// Unknown converter from XM saves as IT 2.04 with unsigned samples and the default pans and volumes of XM
+	// Unknown XM converter writes IT 2.04 with unsigned samples and XM default pans and volumes
 	const bool bXMConversion =
 		CreatedWith == 0x0204 && CompatibleWith == 0x0200 && Header.m_Special == 0 && !bReserved && Hints.m_bUnsignedSamples &&
 		(Header.m_Flags & ~IT_FLAG_LINEAR_SLIDES) == (IT_FLAG_STEREO | IT_FLAG_INSTRUMENT_MODE | IT_FLAG_OLD_EFFECTS) &&
@@ -1702,7 +1703,7 @@ bool FModuleSongLoader::LoadIT(FUniquePtr<FModuleSong>& rResult, FReader& rStrea
 	for (int i = 0; i < Header.m_nPatterns; i++)
 		F_MOD_HANDLE_IO(rStream.ReadLE(PatternPointers[i]));
 
-	// Skip the edit history, of which IT2 skips 65534 entries at most and the size in 16 bits
+	// IT2 skips up to 65534 history entries using a 16-bit byte count
 	if (Header.m_Special & IT_SPECIAL_EDIT_HISTORY)
 	{
 		uint16 nEntries;
@@ -1793,7 +1794,7 @@ bool FModuleSongLoader::LoadIT(FUniquePtr<FModuleSong>& rResult, FReader& rStrea
 		}
 	}
 
-	// IT2 before 2.14 can set the stereo flag on samples that only store the left channel, which it plays
+	// IT2 before 2.14 can mark left-only samples as stereo
 	const bool bLeftOnlyStereo = Header.m_CreatedWith >= 0x0001 && Header.m_CreatedWith <= 0x0213;
 	int nLeftOnlyStereo = 0;
 

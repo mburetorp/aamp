@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleChannel_Poly
-// Description:	PolyTracker channel on GUS
+// Description:	PolyTracker channel
 // ----------------------------------------------------------------
 class FModuleChannel_Poly : public FModuleChannel
 {
@@ -82,9 +82,9 @@ public:
 
 	// Called every time a new pattern is played
 	virtual void ResetPattern(FModuleState*) override { }
-	// Reads the event of the channel on a row and runs tick 0
+	// Read the row event and run tick 0
 	virtual void ProcessRow(FModuleState*, const FModuleNote&) override;
-	// Runs a tick after the row or tick 0 of a repeated row
+	// Process a later tick or the start of a repeated row
 	virtual void ProcessEffects(FModuleState*) override;
 
 	// Compute final volume including the global volume (0 - 8192)
@@ -95,17 +95,17 @@ public:
 	virtual bool HasFinalPeriod() const override { return m_Rate > 0; }
 
 private:
-	// Reads the event of the row
+	// Read the event of the row
 	void ReadEvent(const FModuleNote& Note);
-	// Runs the effect of the tick and then updates the GUS voice
+	// Apply the tick effect and update the GUS voice
 	void ProcessTick(int Tick, int PlayingRow);
-	// Runs the effect of the channel on a tick
+	// Run the effect of the channel on a tick
 	void RunEffect(int Tick, int PlayingRow);
-	// Runs the E command of the channel on a tick
+	// Run the E command of the channel on a tick
 	void RunExtended(int Tick, int PlayingRow);
-	// Starts, stops or updates the GUS voice after the effect
+	// Start, stop or update the GUS voice after the effect
 	void UpdateVoice();
-	// Starts the voice at the offset, a sample without data leaves the voice as it is
+	// Start at the offset only if the sample has data
 	void StartVoice();
 
 	// Returns true if the effect of the row is a command
@@ -115,34 +115,34 @@ private:
 	// Returns the header of the instrument of the channel
 	const FModuleSong_Poly::LInstrumentHeader& GetInstrumentHeader() const { return m_pSequencer->GetSong()->GetInstrumentHeader(m_iInstrument); }
 
-	// Slides the period by 1xx or 2xx
+	// Slide the period by 1xx or 2xx
 	void DoPortamento(int Tick, int Direction);
-	// Slides the period to the target note on the ticks after the row
+	// Slide towards the target note after tick 0
 	void DoTonePorta(int Tick);
-	// Sets the period around the base period
+	// Set the period around the base period
 	void DoVibrato(int DepthScale);
-	// Sets the volume around the base volume
+	// Vary volume around the base volume
 	void DoTremolo();
-	// Slides the volume and runs the tone portamento or vibrato of 5xy and 6xy
+	// Apply the volume slide and any accompanying portamento or vibrato
 	void DoVolumeSlide(int Tick);
-	// Retriggers the sample every few ticks with a volume change
+	// Retrigger the sample every few ticks with a volume change
 	void DoRetrigger(int Tick);
-	// Slides the note by a number of semitones every few ticks
+	// Slide pitch in semitone steps at regular intervals
 	void DoNoteSlide(int Tick, int Direction, uint8 Flags);
-	// Sets the volume and the volume tremolo plays around
+	// Set volume and tremolo base volume
 	void SetVolume(uint8 Volume);
 
-	// Sets the GUS volume from the volume and the global volume
+	// Set GUS volume from channel and global volume
 	void SetGusVolume(uint8 Volume);
-	// Sets the GUS frequency from a period
+	// Set the GUS frequency from a period
 	void SetGusFrequency(uint16 Period);
-	// Sets the GUS pan, which has 4 bits
+	// Set 4-bit GUS pan
 	void SetGusPan(uint8 Pan);
 
 private:
-	FModuleSequencer_Poly* m_pSequencer;		// Song flow
+	FModuleSequencer_Poly* m_pSequencer;
 
-	uint32 m_Offset = 0;					// Start offset in bytes, which N plays backwards from
+	uint32 m_Offset = 0;					// Byte offset for reverse playback with N
 	uint32 m_C4Speed = 0;					// C4 speed of the instrument or E5x
 	uint32 m_Rate = 0;						// Rate the GUS plays, 0 for none
 	uint16 m_Period = 0;					// Period, 14317056 / Hz

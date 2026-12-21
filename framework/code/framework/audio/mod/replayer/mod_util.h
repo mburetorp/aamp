@@ -10,7 +10,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleUtil
-// Description:	Helpers and tables shared by more than one module format
+// Description:	Shared tracker utilities
 // ----------------------------------------------------------------
 class FModuleUtil
 {
@@ -28,7 +28,7 @@ public:
 	static void DecodeAdpcm(const uint8* pData, int nDataBytes, int8* pDest, int nSamples);
 	// Get the Impulse Tracker name and version from the 12-bit version field of an IT or S3M header
 	static FString GetImpulseTrackerName(uint16 Version);
-	// Get the Schism Tracker name and version from the 12-bit version and reserved fields of an IT or S3M header
+	// Returns the Schism Tracker name and version from the module header
 	static FString GetSchismTrackerName(uint16 Version, uint32 Reserved);
 	// Get the OpenMPT name and version from a version with one byte per part
 	static FString GetOpenMPTName(uint32 Version);

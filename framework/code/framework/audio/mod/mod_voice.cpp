@@ -295,7 +295,7 @@ F_INLINE static uint8 GetReleasedLoopFlags(uint8 Flags, const int64 Position, co
 // ----------------------------------------------------------------
 F_INLINE static void ComputeResonantFilter(const int Cutoff, const int Resonance, const uint32 SampleRate, float32& rGain, float32& rFeedback0, float32& rFeedback1)
 {
-	// Cutoff is the IT cutoff (0 - 127) scaled by the filter envelope (0 - 255). Clamp to SampleRate / PI to keep r >= 0.5 so the filter stays stable at any resonance
+	// Limit the envelope-scaled cutoff to SampleRate / PI to keep r >= 0.5 and the filter stable
 	const float32 Frequency = FMin(110.0f * FMath::Exp2(0.25f + float32(Cutoff) * (1.0f / (24.0f * 256.0f))), float32(SampleRate) / FMath::Numbers<float32>::PI);
 	const float32 Damping = FMath::Pow(10.0f, float32(Resonance) * (-24.0f / (128.0f * 20.0f)));
 	const float32 r = float32(SampleRate) / (2.0f * FMath::Numbers<float32>::PI * Frequency);
@@ -314,7 +314,7 @@ F_INLINE static void ComputeResonantFilter(const int Cutoff, const int Resonance
 // ----------------------------------------------------------------
 F_INLINE static float32 CompressFilterOutput(const float32 Sample)
 {
-	// IT2 outputs 32768 + 22713 * log2(|x| / 32768), which is 1 + ln(|x|) at full scale 1
+	// IT2 maps 32768 + 22713 * log2(|x| / 32768) to 1 + ln(|x|) at unit scale
 	if (Sample > 1.0f) [[unlikely]]
 		return 1.0f + FMath::Log(Sample);
 	if (Sample < -1.0f) [[unlikely]]
@@ -435,10 +435,11 @@ void FModuleVoice::ReleaseSustainLoop()
 
 // ----------------------------------------------------------------
 // Function:	SetBackwards
-// Description:	Ping-pong loop keeps a separate direction
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleVoice::SetBackwards(const bool bBackwards)
 {
+	// Ping-pong direction is independent
 	if (bBackwards)
 		m_Flags |= F_MOD_VOICE_FLAG_BACKWARDS;
 	else
@@ -447,7 +448,7 @@ void FModuleVoice::SetBackwards(const bool bBackwards)
 
 // ----------------------------------------------------------------
 // Function:	SetPosition
-// Description:	Voice past the end of a sample without a loop stops
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleVoice::SetPosition(const uint SampleOffset)
 {
@@ -455,6 +456,8 @@ void FModuleVoice::SetPosition(const uint SampleOffset)
 		return;
 
 	m_Position = int64(SampleOffset) << F_AUDIO_MIXER_FRACTION_BITS;
+
+	// Stop playback past the end of an unlooped sample
 	if (m_LoopMode == FModuleWaveform::LLoopMode::NONE && m_Position >= m_WaveformEnd)
 		m_Flags &= ~F_MOD_VOICE_FLAG_PLAYING;
 }
@@ -543,7 +546,7 @@ void FModuleVoice::Mix(const FAudioMixInfo& MixInfo, float32 OuterVolume)
 
 // ----------------------------------------------------------------
 // Function:	SetStartLoop
-// Description:	New note starts on the sustain loop if the waveform has one
+// Description:	Select the sustain loop or fall back to the sample loop
 // ----------------------------------------------------------------
 void FModuleVoice::SetStartLoop()
 {
@@ -566,7 +569,7 @@ void FModuleVoice::SetLoop(FModuleWaveform::LLoopMode LoopMode, uint LoopStart, 
 
 // ----------------------------------------------------------------
 // Function:	MixSelect
-// Description:	Turns each runtime mix flag into a template argument and the loop mode last
+// Description:	Select the mixer for the active flags and loop mode
 // ----------------------------------------------------------------
 template <uint32 TMixFlags, uint32 TFlag>
 F_INLINE void FModuleVoice::MixSelect(const uint32 MixFlags, const FAudioMixInfo& MixInfo, const float32 OuterVolume, const float32 TargetVolumeL, const float32 TargetVolumeR)

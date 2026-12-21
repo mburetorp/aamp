@@ -6,11 +6,11 @@
 // - Sample pitch of other songs as SB in mono
 // - Pan positions as GUS (SB Pro plays each channel hard left or right with the sides swapped)
 // - SAx stereo control as SB (GUS driver ignores it)
-// - An Oxx offset at or past the loop end of a looped sample wraps into the loop as GUS (SB does not play the note)
-// - An instrument without a note keeps the playing sample as GUS (SB swaps to the new sample at the playing position and after ^^ plays it without loop)
-// - A Qxy retrigger restarts the sample as GUS (SB keeps the distance to the sample end so a sample that ran out stays silent)
-// - An instrument without a note or a note with G after the zero volume optimization stays silent as SB (GUS plays the sample from the loop)
-// - Stereo samples (sample flag bit 1), which ST3 does not support, play in stereo as in XM and IT
+// - Oxx at or beyond the loop end wraps as on GUS (SB skips the note)
+// - Instrument changes without notes keep the current sample as on GUS (SB swaps samples in place and disables looping after ^^)
+// - Qxy restarts samples as on GUS (SB preserves distance to the end and leaves finished samples silent)
+// - Zero volume optimization silences instrument-only rows and G notes as on SB (GUS plays from the loop)
+// - Stereo samples (bit 1) play in stereo as in XM and IT despite lacking ST3 support
 //
 // Copyright (C) Marcus Buretorp
 // ----------------------------------------------------------------
@@ -569,7 +569,7 @@ static void S3M_SetInitialPanning(const uint8 aChannelSettings[32], const uint8 
 		}
 	}
 
-	// Columns with the same setting share a channel, so the last column pan wins
+	// Last column pan wins when columns share a channel setting
 	for (int i = 0; i < 32; i++)
 	{
 		if (aPanSettings[i] & F_BIT(5))
@@ -588,7 +588,7 @@ static void S3M_SetInitialPanning(const uint8 aChannelSettings[32], const uint8 
 
 // ----------------------------------------------------------------
 // Function:	S3M_GetAdlibGain
-// Description:	Returns the gain of the AdLib channels for the header master volume
+// Description:	Returns AdLib gain for the header master volume
 // ----------------------------------------------------------------
 static float32 S3M_GetAdlibGain(const uint8 HeaderMasterVolume)
 {
@@ -613,7 +613,7 @@ static float32 S3M_GetAdlibGain(const uint8 HeaderMasterVolume)
 
 // ----------------------------------------------------------------
 // Function:	S3M_GetTrackerHints
-// Description:	Reads the sample fields that trackers write differently
+// Description:	Collect tracker hints from sample headers
 // ----------------------------------------------------------------
 static void S3M_GetTrackerHints(FReader& rStream, const FArrayView<uint16>& InstrumentPointers, S3M_TrackerHints& rHints)
 {
@@ -665,11 +665,11 @@ static bool S3M_IsSavedOnGUS(const S3M_Header& Header, const S3M_TrackerHints& H
 
 // ----------------------------------------------------------------
 // Function:	S3M_HasModPlugHeader
-// Description:	Returns true if the header is written the way ModPlug Tracker and Schism Tracker write it
+// Description:	Returns true if the header matches ModPlug Tracker or Schism Tracker
 // ----------------------------------------------------------------
 static bool S3M_HasModPlugHeader(const S3M_Header& Header, const FArrayView<uint16>& InstrumentPointers, const FArrayView<uint16>& PatternPointers)
 {
-	// ST3.20 with only the Amiga limits and ST3.00 volume slides flags, an even order count, pan settings and the patterns after the samples
+	// ST3.20 with only Amiga limits and ST3.00 slides, even order count, pan settings and patterns after samples
 	const bool bST320 = Header.m_CreatedWith == S3M_CREATEDWITH_ST320 && Header.m_Special == 0 && Header.m_UltraClickRemoval == 0;
 	const bool bPatternsLast = InstrumentPointers.GetNum() > 0 && PatternPointers.GetNum() > 0 && PatternPointers[0] > InstrumentPointers[0];
 
@@ -717,7 +717,7 @@ static const char* S3M_GetConverterName(const S3M_Header& Header)
 
 // ----------------------------------------------------------------
 // Function:	S3M_GetTrackerName
-// Description:	Identifies the tracker from the version fields, the header values that it writes and the hints
+// Description:	Identify the tracker from the header and file layout
 // ----------------------------------------------------------------
 static FString S3M_GetTrackerName(const S3M_Header& Header, const uint8 aChannelSettings[32], const uint8 aPanSettings[32], const FArrayView<uint16>& InstrumentPointers, const FArrayView<uint16>& PatternPointers, const S3M_TrackerHints& Hints)
 {
@@ -757,7 +757,7 @@ static FString S3M_GetTrackerName(const S3M_Header& Header, const uint8 aChannel
 			if ((CreatedWith & 0xFF00) == S3M_CREATEDWITH_NESMUSA)
 				return "NESMusa" + VersionName;
 
-			// Liquid Tracker identifies as OpenMPT with an ultra click removal of 16, which OpenMPT only writes with the full version from 1.29
+			// Liquid Tracker mimics OpenMPT with ultra click removal 16 but lacks the full version OpenMPT writes from 1.29
 			if (Reserved == 0 && Header.m_UltraClickRemoval == 16 && aChannelSettings[1] != 1)
 				return "Liquid Tracker" + VersionName;
 			if (CreatedWith == S3M_CREATEDWITH_GRAOUMF_TRACKER)
@@ -815,7 +815,7 @@ static FString S3M_GetTrackerName(const S3M_Header& Header, const uint8 aChannel
 		return "ModPlug Tracker";
 	}
 
-	// PlayerPRO and Velvet Studio, which always saves stereo songs, save as ST3.20 without flags and pan settings
+	// PlayerPRO and stereo-only Velvet Studio use ST3.20 without flags or pan settings
 	if (bST320 && Header.m_Flags == 0 && !bPanSettings)
 		return Header.m_GlobalVolume == 64 && Header.m_MasterVolume == 48 ? "PlayerPRO" : "Velvet Studio";
 	if (bST320 && Header.m_Flags == S3M_FLAG_0VOL_OPTIMIZATION && !bPanSettings)
@@ -915,7 +915,7 @@ bool FModuleSongLoader::LoadS3M(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 	F_MOD_HANDLE_IO(rStream.Seek(FSeekOrigin::BEGIN, 0x40));
 	F_MOD_HANDLE_IO(rStream.ReadNE(aChannelSettings));
 
-	// Read pattern orders. ST3 and IT2 play a module with more than 256 orders, where IT2 drops the rest
+	// Accept extra orders but keep only the first 256 as IT2 does
 	const uint16 nOrders = FMin(Header.m_nOrders, uint16(S3M_MAX_ORDERS));
 	uint8 aOrders[S3M_MAX_ORDERS];
 	F_MOD_HANDLE_IO(rStream.Read(aOrders, nOrders));
@@ -981,7 +981,7 @@ bool FModuleSongLoader::LoadS3M(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 	if (!bStereo)
 		rSong.m_PanningSeparation = 0;
 
-	// Load instruments, which the conversion to IT replaces with IT instruments
+	// Load and replace instruments
 	{
 		rSong.AllocateInstruments<FModuleInstrument>(Header.m_nInstruments);
 
@@ -1114,7 +1114,7 @@ void FModuleSongLoader::ConvertS3MToIT(FModuleSong_IT& rSong, const S3M_ConvertI
 		rSong.m_aInitialPanning[i] = Panning;
 	}
 
-	// IT2 plays the sample with the number of the instrument, which has no data for an AdLib or empty instrument
+	// IT2 uses the matching sample number even for AdLib or empty instruments without sample data
 	for (int i = 0; i < rSong.m_Instruments.GetNum(); i++)
 	{
 		const FModuleInstrument& Instrument = *rSong.m_Instruments[i];
@@ -1182,7 +1182,7 @@ void FModuleSongLoader::ConvertS3MToIT(FModuleSong_IT& rSong, const S3M_ConvertI
 			{
 				uint8& rParam = Note.m_EffectParam;
 
-				// IT2 keeps D as it is because the IT2 conversion of D tests the command in place of the parameter and never runs
+				// IT2 leaves D unchanged because the converter tests the command instead of the parameter
 				switch (Note.m_Effect)
 				{
 					case FModuleChannel_IT::CMD_BREAK_TO_ROW:

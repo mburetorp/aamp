@@ -12,7 +12,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleOrderRowMap
-// Description:	Fast data lookup for a play position (order and row)
+// Description:	Lookup by order and row
 // ----------------------------------------------------------------
 template <typename T>
 class FModuleOrderRowMap
@@ -27,7 +27,7 @@ public:
 
 	// Returns row value or T() if missing
 	T Get(int iOrder, int Row) const;
-	// Get or create a row value. Returns nullptr for an order outside the array
+	// Find or create a row, returns nullptr for an invalid order
 	T* FindOrAdd(int iOrder, int Row);
 	// Call Function(iOrder, Row, Value) for each row
 	template <typename TFunction> void ForEach(TFunction Function) const;
@@ -43,7 +43,7 @@ private:
 private:
 	FArray<int> m_FirstRows;					// First row of each order in m_Values, then the row count
 	FArray<T> m_Values;							// Value of each row of all orders
-	FHashMap<uint64, T> m_ValuesPastPattern;	// Rows past the pattern of their order, which some trackers play
+	FHashMap<uint64, T> m_ValuesPastPattern;	// Extra rows played past the pattern end
 };
 
 // ----------------------------------------------------------------

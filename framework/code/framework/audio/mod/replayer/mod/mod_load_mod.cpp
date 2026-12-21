@@ -15,7 +15,7 @@
 
 constexpr int MOD_MAX_ORDERS = 256;
 
-// Note -> Period used by MOD loaded as XM. 8 octaves of finetune 0 periods that FT2 converts a period to a note by
+// FT2 maps MOD periods to XM notes across 8 octaves at finetune 0
 constexpr int16 FT2_PERIOD_TABLE[96] = {
 	6848, 6464, 6096, 5760, 5424, 5120, 4832, 4560, 4304, 4064, 3840, 3624,
 	3424, 3232, 3048, 2880, 2712, 2560, 2416, 2280, 2152, 2032, 1920, 1812,
@@ -47,18 +47,18 @@ constexpr const char* MOD_TRACKER_NAMES[] = {
 enum class MOD_Tracker
 {
 	ULTIMATE_SOUNDTRACKER,				// Ultimate Soundtracker by Karsten Obarski for the Amiga from 1987, the first tracker
-	SOUNDTRACKER,						// Cracked and extended Ultimate Soundtrackers from 1988 and 1989 such as Soundtracker II by The Exterminator and D.O.C SoundTracker
-	NOISETRACKER,						// NoiseTracker by Mahoney and Kaktus from 1989, most NoiseTracker modules are signed M.K. and play as Protracker
+	SOUNDTRACKER,						// Ultimate Soundtracker variants (1988 - 1989) include Soundtracker II by The Exterminator and D.O.C SoundTracker
+	NOISETRACKER,						// NoiseTracker by Mahoney and Kaktus (1989) usually uses M.K. and plays as Protracker
 	HIS_MASTERS_NOISETRACKER,			// NoiseTracker with synth sounds from the His Masters Noise musicdisk
-	STARTREKKER,						// StarTrekker by Exolon of Fairlight, which is where the FLT and EXO signatures come from
-	PROTRACKER,							// Protracker by Amiga Freelancers from 1990, the tracker an M.K. module is played as unless it has notes PT cannot enter
-	SOUNDTRACKER_26,					// Soundtracker 2.6 by MnemoTroN of Spreadpoint from 1990, which signs modules MTN and builds the song from tracks
-	ICETRACKER,							// IceTracker, which writes the Soundtracker 2.6 format and signs modules IT10
-	CHIPTRACKER,						// ChipTracker by Kris of Anarchy, used by 4-Mat, Nuke and Allister Brimble for game music around 1991 - 1992 and signed KRIS
+	STARTREKKER,						// FLT and EXO identify StarTrekker by Exolon of Fairlight
+	PROTRACKER,							// Protracker by Amiga Freelancers (1990) plays M.K. unless notes exceed the PT range
+	SOUNDTRACKER_26,					// Soundtracker 2.6 by MnemoTroN of Spreadpoint (1990) uses tracks and the MTN signature
+	ICETRACKER,							// IceTracker uses Soundtracker 2.6 format with the IT10 signature
+	CHIPTRACKER,						// KRIS identifies ChipTracker by Kris of Anarchy, used by 4-Mat, Nuke and Allister Brimble in 1991 - 1992
 	OCTALYSER,							// Octalyser for the Atari STe and Falcon with up to 8 channels
-	DIGITAL_TRACKER,					// Digital Tracker for the Atari Falcon, which signs modules FA04-FA08
+	DIGITAL_TRACKER,					// Digital Tracker for the Atari Falcon uses FA04-FA08
 	FASTTRACKER,						// FastTracker by Triton for the PC from 1993, FastTracker 2 writes the same signatures
-	TAKETRACKER,						// TakeTracker for DOS, which signs modules TDZ1-TDZ3 and 10CN-32CN
+	TAKETRACKER,						// TakeTracker for DOS uses TDZ1-TDZ3 and 10CN-32CN
 	COUNT
 };
 F_ASSERT_STATIC(F_ARRAY_LENGTH(MOD_TRACKER_NAMES) == int(MOD_Tracker::COUNT));
@@ -188,7 +188,7 @@ static bool MOD_Identify(const char aSignature[4], int& rnSamples, int& rnChanne
 
 // ----------------------------------------------------------------
 // Function:	MOD_IdentifyTracks
-// Description:	Identifies the modules that store tracks instead of patterns by the signature after their orders
+// Description:	Identifies the modules that store tracks instead of patterns
 // ----------------------------------------------------------------
 static bool MOD_IdentifyTracks(FReader& rStream, char aSignature[4], MOD_Tracker& rTracker)
 {
@@ -231,7 +231,7 @@ static bool MOD_IsPollyTracker(FReader& rStream)
 
 // ----------------------------------------------------------------
 // Function:	MOD_IsPattern
-// Description:	Tells pattern data from sample data by the instrument of every cell being 31 or less
+// Description:	N/A
 // ----------------------------------------------------------------
 static bool MOD_IsPattern(FReader& rStream, fint Offset, int nChannels)
 {
@@ -244,6 +244,7 @@ static bool MOD_IsPattern(FReader& rStream, fint Offset, int nChannels)
 		if (!rStream.ReadNE(aData))
 			return false;
 
+		// Pattern cells use instrument numbers up to 31
 		if ((aData[0] & 0xE0) != 0)
 			return false;
 	}
@@ -285,7 +286,7 @@ static bool MOD_CountPatterns(FReader& rStream, int nSamples, int nChannels, MOD
 			nSongPatterns = FMax(nSongPatterns, iPattern + 1);
 	}
 
-	// Orders past the song length can be garbage, so a file with enough patterns for the song but fewer than the orders ask for uses that many. Another pattern after them means the samples are cut short instead
+	// Ignore unused orders if all song patterns fit and the next block contains no pattern
 	int PatternStart = 20 + 30 * nSamples + 130;
 	if (nSamples != 15)
 		PatternStart += 4;
@@ -308,7 +309,7 @@ static bool MOD_CountPatterns(FReader& rStream, int nSamples, int nChannels, MOD
 
 // ----------------------------------------------------------------
 // Function:	MOD_IsUltimateSoundTracker
-// Description:	Tells Ultimate Soundtracker from later Soundtrackers by the sample sizes and effects it allows
+// Description:	Identify Ultimate Soundtracker modules by sample sizes and effects
 // ----------------------------------------------------------------
 static bool MOD_IsUltimateSoundTracker(FReader& rStream, int nPatterns)
 {
@@ -358,7 +359,7 @@ static bool MOD_IsUltimateSoundTracker(FReader& rStream, int nPatterns)
 
 // ----------------------------------------------------------------
 // Function:	MOD_IsDxxVolumeSlide
-// Description:	Tells Soundtrackers that slide the volume with Dxx from those that break by what the breaks would skip
+// Description:	Distinguish Dxx volume slides from pattern breaks
 // ----------------------------------------------------------------
 static bool MOD_IsDxxVolumeSlide(FReader& rStream, int nPatterns)
 {
@@ -372,7 +373,7 @@ static bool MOD_IsDxxVolumeSlide(FReader& rStream, int nPatterns)
 	for (int i = 0; i < nOrders && i < 128; i++)
 		aPlayed[aOrders[i]] = true;
 
-	// Count the notes and Dxx that come after the first Dxx row of a played pattern, where a break never reaches
+	// Count notes and Dxx commands a break would skip after the first Dxx row
 	int nNotes = 0;
 	int nSkippedNotes = 0;
 	int nBreaks = 0;
@@ -413,17 +414,16 @@ static bool MOD_IsDxxVolumeSlide(FReader& rStream, int nPatterns)
 	if (nBreaks == 0)
 		return false;
 
-	// Soundtracker II and III slide the volume with Dxx while D.O.C SoundTracker breaks, so breaks that skip a fifth of the notes or most Dxx are volume slides
+	// Treat Dxx as a slide if a break would skip a fifth of the notes or most Dxx commands
 	return nSkippedNotes * 5 >= nNotes || nSkippedBreaks * 10 >= nBreaks * 7;
 }
 
 // ----------------------------------------------------------------
 // Function:	MOD_HasNonPTPeriods
-// Description:	Tells modules from other trackers by a period that Protracker and NoiseTracker cannot enter
+// Description:	Detect periods outside the Protracker and NoiseTracker range
 // ----------------------------------------------------------------
 static bool MOD_HasNonPTPeriods(FReader& rStream, int nPatterns)
 {
-	// PT and NT only enter C-1 - B-3, which is 108 - 907 over all finetunes
 	const int MinPeriod = FModuleUtil::MOD_PERIOD_TABLE[7][FModuleChannel_PT::NOTE_PT_MAX];
 	const int MaxPeriod = FModuleUtil::MOD_PERIOD_TABLE[8][FModuleChannel_PT::NOTE_PT_MAX - 35];
 
@@ -475,7 +475,7 @@ static bool MOD_LoadSample(FReader& rStream, FModuleInstrument& rInstrument, FAr
 		return false;
 	}
 
-	// His Masters NoiseTracker marks a synth sound with a name that starts with Mupp and stores the waveforms in a pattern
+	// His Masters NoiseTracker stores synth waves in a pattern and prefixes synth names with Mupp
 	if (Tracker == MOD_Tracker::HIS_MASTERS_NOISETRACKER && !FStringTools::Compare(MODSample.m_aName, "Mupp", 4))
 	{
 		FLog::Error("MOD: His Master's NoiseTracker synth sounds are not supported");
@@ -506,7 +506,7 @@ static bool MOD_LoadSample(FReader& rStream, FModuleInstrument& rInstrument, FAr
 	rSample.m_nSamples		= MODSample.m_Length * 2;
 	rSample.m_RelativeNote	= 0;
 
-	// His Masters NoiseTracker adds a signed finetune / 256 of the period, so one Protracker finetune step is about -2
+	// His Masters NoiseTracker adds signed finetune / 256 of the period (about -2 per PT finetune step)
 	if (Tracker == MOD_Tracker::HIS_MASTERS_NOISETRACKER)
 		rSample.m_FineTune = (-MODSample.m_FineTune & 0x1F) / 2;
 
@@ -526,7 +526,7 @@ static bool MOD_LoadSample(FReader& rStream, FModuleInstrument& rInstrument, FAr
 
 // ----------------------------------------------------------------
 // Function:	MOD_ConvertEffect
-// Description:	Converts an effect to the Protracker effect that plays as it does in the tracker that made the module
+// Description:	Convert effects to the Protracker equivalent
 // ----------------------------------------------------------------
 static void MOD_ConvertEffect(FModuleNote& rNote, const MOD_Tracker Tracker, const bool bDxxVolumeSlide)
 {
@@ -595,7 +595,7 @@ static void MOD_ConvertEffect(FModuleNote& rNote, const MOD_Tracker Tracker, con
 		{
 			rNote.m_EffectParam &= 0x01;
 		}
-		// Fxy sets the speed of odd rows to x and of even rows to y, or of both to the one that is set. Odd rows play at the even row speed here and F00 does nothing
+		// Use y as the speed for Fxy or x if y is zero, ignoring F00
 		else if (rNote.m_Effect == 0xF)
 		{
 			if (rNote.m_EffectParam == 0)
@@ -655,7 +655,7 @@ static FModuleNote MOD_ConvertNote(const uint8 aData[4], uint16 Index, const FMo
 	}
 	else
 	{
-		// FT2 takes the first note at or above the pitch of the period and drops a period with a pitch above the highest FT2 note
+		// FT2 selects the first note at or above the pitch and drops pitches above the highest note
 		Note.m_NoteNumber = -1;
 		if (Period > 0)
 		{
@@ -678,7 +678,7 @@ static FModuleNote MOD_ConvertNote(const uint8 aData[4], uint16 Index, const FMo
 
 // ----------------------------------------------------------------
 // Function:	MOD_ConvertChipTrackerNote
-// Description:	Converts a 4 byte ChipTracker track cell, which holds the note as an index instead of a period
+// Description:	Convert a 4-byte ChipTracker cell
 // ----------------------------------------------------------------
 static bool MOD_ConvertChipTrackerNote(const uint8 aData[4], uint16 Index, int Transpose, FModuleNote& rNote)
 {
@@ -733,7 +733,7 @@ static bool MOD_LoadPattern(FReader& rStream, FModulePattern& rPattern, int NumC
 
 // ----------------------------------------------------------------
 // Function:	MOD_LoadStarTrekkerPattern
-// Description:	Loads an 8 channel StarTrekker pattern, which is stored as a 4 channel pattern of channels 1 - 4 followed by one of channels 5 - 8
+// Description:	Load 8 StarTrekker channels from consecutive 4-channel patterns
 // ----------------------------------------------------------------
 static bool MOD_LoadStarTrekkerPattern(FReader& rStream, FModulePattern& rPattern, const FModuleTracker PlaybackMode, MOD_Tracker Tracker, bool bDxxVolumeSlide, FFlatMap<int, int>& rUnmatchedPeriods)
 {
@@ -790,7 +790,7 @@ static bool MOD_LoadPatterns(FReader& rStream, FArray<FModulePattern>& rPatterns
 
 // ----------------------------------------------------------------
 // Function:	MOD_LoadTrackPatterns
-// Description:	Builds the pattern of each order from the 64 row track and transpose that it lists for each channel
+// Description:	Assemble patterns from the tracks and transpositions in each order
 // ----------------------------------------------------------------
 static bool MOD_LoadTrackPatterns(FReader& rStream, FArray<FModulePattern>& rPatterns, const uint8 aaaTracks[128][4][2], int TrackStart, MOD_Tracker Tracker)
 {
@@ -872,7 +872,7 @@ static bool MOD_LoadSampleData(FReader& rStream, FArray<FUniquePtr<FModuleInstru
 		SampleData.SetNum(rSample.m_nSamples);
 		SampleData.SetMemoryZero();
 
-		// Read data. Data missing at the end of the file is silent
+		// Read sample data and pad missing bytes with silence
 		if (rStream.Read(SampleData.GetPtr(), rSample.m_nSamples) != rSample.m_nSamples)
 			bTruncated = true;
 
@@ -969,7 +969,7 @@ bool FModuleSongLoader::LoadMOD(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 
 	FModuleSong& rSong = *rResult;
 
-	// Read song name, which is 22 characters in ChipTracker
+	// Read the song name (22 characters in ChipTracker)
 	char aSongName[22];
 	const int SongNameLength = Tracker == MOD_Tracker::CHIPTRACKER ? 22 : 20;
 	F_MOD_HANDLE_IO(rStream.Seek(FSeekOrigin::BEGIN, 0));
@@ -996,7 +996,7 @@ bool FModuleSongLoader::LoadMOD(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 	if (Tracker == MOD_Tracker::CHIPTRACKER)
 		F_MOD_HANDLE_IO(rStream.Seek(FSeekOrigin::CURRENT, 4));
 
-	// Byte after the song length is the restart position in NoiseTracker and ChipTracker, the tempo in Ultimate Soundtracker and the track count in Soundtracker 2.6
+	// Byte after song length gives the NT or ChipTracker restart, Ultimate Soundtracker tempo or Soundtracker 2.6 track count
 	uint8 nOrders;
 	uint8 RestartOrTempo;
 	F_MOD_HANDLE_IO(rStream.ReadBE<uint8>(nOrders));
@@ -1023,7 +1023,7 @@ bool FModuleSongLoader::LoadMOD(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 			return false;
 		}
 
-		// Each order lists a track for each channel, which ChipTracker follows with a transpose
+		// ChipTracker adds a transpose value after each channel track in the order
 		uint8 aaaTracks[128][4][2] = {};
 		if (Tracker == MOD_Tracker::CHIPTRACKER)
 		{
@@ -1130,7 +1130,7 @@ bool FModuleSongLoader::LoadMOD(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 	rSong.m_InitialSpeed = 6;
 	rSong.m_InitialGlobalVolume = 64;
 
-	// Ultimate Soundtracker V27 sets the CIA timer to (240 - tempo) * 122 while 0 and 0x78 keep the VBlank rate of earlier versions
+	// Ultimate Soundtracker V27 special case
 	if (Tracker == MOD_Tracker::ULTIMATE_SOUNDTRACKER && RestartOrTempo != 0 && RestartOrTempo != 0x78)
 	{
 		const int Timer = uint8(240 - RestartOrTempo) * 122;

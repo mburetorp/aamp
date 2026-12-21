@@ -78,7 +78,7 @@ bool FModuleSequencer_DT::SetStartOrder(const int iOrder)
 
 // ----------------------------------------------------------------
 // Function:	ResetRow
-// Description:	Moves to the next row, to row 0 or to the next order
+// Description:	Advance playback to the next row or order
 // ----------------------------------------------------------------
 bool FModuleSequencer_DT::ResetRow()
 {
@@ -125,7 +125,7 @@ bool FModuleSequencer_DT::StepPatternDelay()
 
 // ----------------------------------------------------------------
 // Function:	SetNextOrder
-// Description:	Break row is limited to the last row of the next pattern
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleSequencer_DT::SetNextOrder()
 {
@@ -134,7 +134,6 @@ bool FModuleSequencer_DT::SetNextOrder()
 	const int iNextOrder = m_iDigitrakkerOrder + 1;
 	const bool bWrap = iNextOrder >= pSong->GetNumOrders();
 	const int iOrder = bWrap ? pSong->GetRestartPosition() : iNextOrder;
-
 	const int Row = FMin(int(m_BreakRow), pSong->GetLastRow(pSong->GetOrder(iOrder)));
 	m_BreakRow = 0;
 
@@ -162,7 +161,7 @@ void FModuleSequencer_DT::ProcessVirtualChannels()
 
 // ----------------------------------------------------------------
 // Function:	DoSetSpeed
-// Description:	Speed 0 plays 256 ticks a row
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_DT::DoSetSpeed(const uint8 Speed)
 {
@@ -172,11 +171,12 @@ void FModuleSequencer_DT::DoSetSpeed(const uint8 Speed)
 
 // ----------------------------------------------------------------
 // Function:	DoSetTempo
-// Description:	BPM below 3 stops the timer, which ends the song like speed 0
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_DT::DoSetTempo(const uint8 Tempo)
 {
 	m_bStopped = Tempo < DT_MIN_BPM;
+
 	if (m_bStopped)
 		m_pState->SetTempo(Tempo);
 	else
@@ -187,7 +187,7 @@ void FModuleSequencer_DT::DoSetTempo(const uint8 Tempo)
 
 // ----------------------------------------------------------------
 // Function:	DoPositionJump
-// Description:	Sets the order to the one before the target, where B00 wraps to the restart order
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_DT::DoPositionJump(const uint8 iOrder)
 {
@@ -196,6 +196,7 @@ void FModuleSequencer_DT::DoPositionJump(const uint8 iOrder)
 	m_RowVariable = GetSong()->GetLastRow(m_pState->GetPattern());
 	if (iOrder < nOrders)
 	{
+		// B00 wraps to the restart order
 		m_iDigitrakkerOrder = (iOrder != 0 ? iOrder : nOrders) - 1;
 		m_bJump = true;
 	}
@@ -213,10 +214,11 @@ void FModuleSequencer_DT::DoPatternBreak(const uint8 Param)
 
 // ----------------------------------------------------------------
 // Function:	DoPatternLoop
-// Description:	Loop row of FFFFh goes to row 0
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_DT::DoPatternLoop(const uint16 LoopRow)
 {
+	// Loop row FFFFh wraps to row 0
 	m_RowVariable = LoopRow & 0xFF;
 	m_bRowAdvance = (LoopRow >> 8) != 0xFF;
 }
@@ -227,16 +229,17 @@ void FModuleSequencer_DT::DoPatternLoop(const uint16 LoopRow)
 // ----------------------------------------------------------------
 void FModuleSequencer_DT::ApplySpeed()
 {
+	// Speed 0 gives 256 ticks
 	m_pState->SetSpeed(m_bStopped ? 0 : m_Speed != 0 ? m_Speed : 256);
 }
 
 // ----------------------------------------------------------------
 // Function:	SetTimerTempo
-// Description:	Tempo has 8 fraction bits to match the average tick rate of the timer
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_DT::SetTimerTempo(const uint8 Tempo)
 {
 	const uint64 Step = (uint64(Tempo) << 32) / DT_TIMER_STEP_DIVISOR;
-	const uint64 Tempo256 = 640 * DT_PIT_FREQUENCY * Step / (DT_PIT_DIVISOR << 32);
+	const uint64 Tempo256 = 640 * DT_PIT_FREQUENCY * Step / (DT_PIT_DIVISOR << 32); // Use 8 fractional bits to match the average timer rate
 	m_pState->SetTempo(int(Tempo256 >> 8), int(Tempo256 & 0xFF));
 }

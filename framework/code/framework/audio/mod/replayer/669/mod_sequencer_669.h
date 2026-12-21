@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleSequencer_669
-// Description:	Following the replayer of Composer 669 v1.3
+// Description:	Composer 669 sequencer
 // ----------------------------------------------------------------
 class FModuleSequencer_669 : public FModuleSequencer
 {
@@ -19,14 +19,14 @@ public:
 	FModuleSequencer_669(const FModuleSong* pSong, FModuleState* pState);
 	~FModuleSequencer_669() = default;
 
-	// Creates a Composer 669 channel
+	// Create a Composer 669 channel
 	virtual FModuleChannel* CreateChannel() override;
-	// Starts the song at the tick rate of the Sound Blaster
+	// Set starting order to iOrder
 	virtual bool SetStartOrder(int iOrder) override;
-	// Sets the speed to the tempo of the pattern
+	// Set speed from the pattern tempo
 	virtual void ResetPattern() override;
 
-	// Effect: Sets the speed until the next order
+	// Set speed until the next order
 	void DoSetTempo(uint8 Param);
 
 	// Returns the song

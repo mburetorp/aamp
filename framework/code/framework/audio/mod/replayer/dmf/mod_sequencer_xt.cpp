@@ -1,6 +1,8 @@
 // ----------------------------------------------------------------
 // File: mod_sequencer_xt.cpp
 //
+// Emulates X-Tracker 1.03 on GUS
+//
 // Copyright (C) Marcus Buretorp
 // ----------------------------------------------------------------
 
@@ -78,7 +80,7 @@ void FModuleSequencer_XT::ResetPattern()
 
 // ----------------------------------------------------------------
 // Function:	ProcessRow
-// Description:	Row delay adds ticks after the row, which run no effects
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_XT::ProcessRow()
 {
@@ -172,7 +174,7 @@ int FModuleSequencer_XT::AllocateVoice()
 
 // ----------------------------------------------------------------
 // Function:	SetVoicePan
-// Description:	Driver sets the pan of a track without a voice on voice 31, which changes the pan of the track playing on it
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_XT::SetVoicePan(int iVoice, const uint8 Pan)
 {
@@ -211,7 +213,7 @@ void FModuleSequencer_XT::SetTickFrameSpeed(const int Speed)
 
 // ----------------------------------------------------------------
 // Function:	SetBpm
-// Description:	Tick frame speed is BPM * ticks per beat / 15 in 8 bits
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_XT::SetBpm(const int Bpm)
 {
@@ -229,7 +231,7 @@ void FModuleSequencer_XT::SetBpm(const int Bpm)
 
 // ----------------------------------------------------------------
 // Function:	SetTimer
-// Description:	Tempo has 8 fraction bits to match the tick length of the timer
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_XT::SetTimer(const int Speed)
 {
@@ -238,6 +240,6 @@ void FModuleSequencer_XT::SetTimer(const int Speed)
 	m_pState->SetSpeed((1 << m_Shift) + 1);
 
 	const uint32 Steps = ((XT_TIMER_DIVIDEND / uint32(TimerSpeed + (TimerSpeed << m_Shift))) & 0xFF) + 1;
-	const uint32 Tempo256 = XT_TIMER_TEMPO_256 / Steps;
+	const uint32 Tempo256 = XT_TIMER_TEMPO_256 / Steps; // Use 8 fractional bits to match the tick timer
 	m_pState->SetTempo(int(Tempo256 >> 8), int(Tempo256 & 0xFF));
 }

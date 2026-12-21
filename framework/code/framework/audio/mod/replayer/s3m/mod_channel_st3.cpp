@@ -11,7 +11,7 @@
 // Note -> Period from s3m.txt
 constexpr int16 PERIOD_TABLE[12] = { 1712, 1616, 1524, 1440, 1356, 1280, 1208, 1140, 1076, 1016, 960, 907 };
 
-// Finetune -> C4 frequency in the order ST3 plays it, which starts at 8363 unlike the ST3 documentation
+// Finetune -> C4 frequency, start at 8363 Hz unlike the ST3 documentation
 constexpr int16 FINETUNE_FREQ_TABLE[16] = {
 	8363, 8413, 8463, 8529,
 	8581, 8651, 8723, 8757,
@@ -277,7 +277,7 @@ void FModuleChannel_ST3::ProcessNote()
 // ----------------------------------------------------------------
 void FModuleChannel_ST3::ProcessAdlibNote()
 {
-	// New instrument, which does not play the note again
+	// Change instrument without retriggering
 	const int iInstrument = m_Note.m_iInstrument;
 	if (iInstrument != -1 && iInstrument < 101)
 	{
@@ -288,7 +288,7 @@ void FModuleChannel_ST3::ProcessAdlibNote()
 		const FModuleAdlibInstrument& rAdlib = GetSong()->GetInstrument(iInstrument).m_Adlib;
 		SwapActiveInstrument(iInstrument);
 
-		// ST3 does not limit the volume of an AdLib instrument to 63, so a slide down from 64 starts at 63
+		// ST3 starts a downward AdLib volume slide from 64 at 63
 		SetVolumeMax(64);
 		UpdateVolume(rAdlib.m_Volume);
 		SetVolumeMax(63);
@@ -303,7 +303,7 @@ void FModuleChannel_ST3::ProcessAdlibNote()
 
 		if (m_Note.m_Effect == EFFECT_G_TONE_PORTA)
 		{
-			// G moves the period to the note but not the pitch, so it plays on until the period is reset and never slides
+			// G changes period without changing pitch until a period reset
 			const int Period = GetCurrentPeriod();
 			SetPeriod(NotePeriod);
 			SetPeriodAdd(Period - NotePeriod);
@@ -417,7 +417,7 @@ void FModuleChannel_ST3::HandleNewNote()
 // ----------------------------------------------------------------
 void FModuleChannel_ST3::InitEffects(FModuleState* pState)
 {
-	// Zero volume optimization stops the voice on the third row in a row without data at volume 0 and skips the row
+	// Stop the voice and skip the third consecutive empty row at zero volume
 	if (HasSongFlag(FLAG_0VOL_OPTIMIZATION))
 	{
 		if (m_Note.m_Effect || m_Note.m_NoteNumber != -1 || m_Note.m_iInstrument != -1 || m_Note.m_VolumeColumn || GetVolume() > 0)
@@ -595,7 +595,7 @@ void FModuleChannel_ST3::InitEffects(FModuleState* pState)
 // ----------------------------------------------------------------
 int FModuleChannel_ST3::GetCurrentPeriod() const
 {
-	// ST3 keeps the period in 16 bits, so a vibrato below 0 wraps to a period above the limit
+	// Vibrato below 0 wraps above the limit in the 16-bit ST3 period
 	return (GetPeriod() + GetPeriodAdd()) & 0xFFFF;
 }
 
@@ -619,7 +619,7 @@ int FModuleChannel_ST3::ComputeFinalPeriod() const
 // ----------------------------------------------------------------
 int FModuleChannel_ST3::ComputeNotePeriod(int Note, int C4Frequency) const
 {
-	static constexpr uint8 ST3_OCTAVE_SHIFT[15] = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 5, 11, 17, 27, 0, 10 };
+	constexpr uint8 ST3_OCTAVE_SHIFT[15] = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 5, 11, 17, 27, 0, 10 };
 	F_ASSERT(Note >= 0 && Note < 180);
 
 	// ST3 plays every note of a sample with C4 frequency 0 at the lowest pitch
@@ -661,12 +661,13 @@ void FModuleChannel_ST3::ResetInstrument()
 
 // ----------------------------------------------------------------
 // Function:	UpdateVolume
-// Description:	Sets the volume, which is the only time a voice picks up the global volume
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_ST3::UpdateVolume(int Volume)
 {
 	SetVolume(Volume);
 
+	// Only volume updates apply global volume
 	const uint8 GlobalVolume = uint8(m_pSequencer->GetGlobalVolume());
 	if (m_GlobalVolume != GlobalVolume)
 	{
@@ -693,7 +694,7 @@ void FModuleChannel_ST3::SetPeriodWithLimit(int Period)
 	}
 	else
 	{
-		// With the Amiga limits the period stays at the lowest limit, so the next row plays the voice on there
+		// Amiga limits hold the minimum period into the next row
 		if (HasSongFlag(FLAG_AMIGA_LIMITS))
 		{
 			SetPeriod(AMIGA_LIMIT_MIN);
@@ -743,7 +744,7 @@ void FModuleChannel_ST3::UpdateArpeggio(int Tick)
 	if (GetActiveSample() == nullptr && !IsAdlibChannel())
 		return;
 
-	// ST3 reads a key off as note 14 octave 15, which is outside the octave table and wraps to D-0
+	// ST3 key off wraps to D-0 because note 14 in octave 15 exceeds the table
 	int Note = m_ArpeggioNote == F_MOD_NOTE_KEY_OFF ? 2 : m_ArpeggioNote;
 
 	switch (Tick % 3)
@@ -945,7 +946,7 @@ void FModuleChannel_ST3::UpdateTonePorta()
 			}
 		}
 
-		// G writes the speed back to the parameter, so a pattern delay repeat stores it as the last parameter
+		// G writes speed back to the parameter for reuse on pattern delay repeats
 		if (bTonePorta)
 			m_Note.m_EffectParam = uint8(m_TonePortaSpeed >> 2);
 	}
@@ -988,7 +989,7 @@ void FModuleChannel_ST3::UpdateGlissando()
 			const int GlissandoPeriod = int(NotePeriod * C4_FREQUENCY / m_LastC4Frequency);
 			SetPeriodAdd(GlissandoPeriod - GetPeriod());
 
-			// Octaves 11 and 12 round to 0, which holds the voice until the period is set again
+			// Octaves 11 and 12 round to 0 and hold the voice until the next period
 			if (GlissandoPeriod == 0)
 				PauseVoice();
 		}
@@ -997,7 +998,7 @@ void FModuleChannel_ST3::UpdateGlissando()
 
 // ----------------------------------------------------------------
 // Function:	UpdateVibratoParam
-// Description:	H and U store their parameter after tick 0 only and write it back like G
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_ST3::UpdateVibratoParam()
 {
@@ -1008,12 +1009,13 @@ void FModuleChannel_ST3::UpdateVibratoParam()
 	else
 		m_VibratoParam = Param;
 
+	// H and U write the parameter back after tick 0 like G
 	m_Note.m_EffectParam = m_VibratoParam;
 }
 
 // ----------------------------------------------------------------
 // Function:	UpdateVibrato
-// Description:	Fine vibrato has a quarter of the depth
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_ST3::UpdateVibrato(const bool bFine)
 {
@@ -1022,7 +1024,7 @@ void FModuleChannel_ST3::UpdateVibrato(const bool bFine)
 		const uint8 Speed = m_VibratoParam >> 4;
 		const uint8 Depth = m_VibratoParam & 0xF;
 
-		// ST2 vibrato flag doubles the depth
+		// ST2 vibrato flag doubles the depth and fine vibrato uses 1/4 depth
 		const int Shift = (bFine ? 7 : 5) - (HasSongFlag(FLAG_ST2_VIBRATO) ? 1 : 0);
 
 		if (m_VibratoControl & 4)
@@ -1036,7 +1038,7 @@ void FModuleChannel_ST3::UpdateVibrato(const bool bFine)
 				SetPeriodAdd(Depth * FModuleUtil::MOD_VIBRATO_SINE_TABLE[m_VibratoPosition] >> Shift);
 				break;
 
-			case 1: // Ramp down, which starts at 0
+			case 1: // Ramp down from 0
 				SetPeriodAdd(m_VibratoPosition > 0 ? Depth * (m_VibratoPosition - 32) * 8 >> Shift : 0);
 				break;
 
@@ -1100,7 +1102,7 @@ void FModuleChannel_ST3::UpdateTremolo()
 
 // ----------------------------------------------------------------
 // Function:	UpdateTremor
-// Description:	Turns the volume off and back on to the note volume, which drops volume slides, retrigger changes and the tremolo
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_ST3::UpdateTremor()
 {

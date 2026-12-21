@@ -323,7 +323,7 @@ void FModuleChannel_FT2::LEnvelopeState::SetPosition(const FModuleInstrument::LE
 	const FModuleInstrument::LEnvelopePoint* aPoints = Envelope.m_aPoints;
 	m_Counter = uint16(Tick - 1);
 
-	// Find the point before the first point past the tick. FT2 compares the ticks signed and never compares with the first point
+	// Find the previous envelope point using signed tick comparisons
 	int iPoint = 0;
 	bool bStopAtPoint = true;
 	for (int i = 1; i < Envelope.m_nPoints; i++)
@@ -332,7 +332,7 @@ void FModuleChannel_FT2::LEnvelopeState::SetPosition(const FModuleInstrument::LE
 		{
 			iPoint = i - 1;
 
-			// FT2 keeps the amplitude and slope when the tick is on the point and stops at the point when the ticks do not increase
+			// FT2 retains amplitude and slope at a point and stops there if ticks fail to increase
 			const int16 PointTick = int16(Tick - int16(aPoints[iPoint].x));
 			if (PointTick == 0)
 			{
@@ -375,7 +375,7 @@ int16 FModuleChannel_FT2::LEnvelopeState::Tick(const FModuleInstrument::LEnvelop
 		int iPoint = m_iPoint;
 		m_Amplitude = int16(int8(aPoints[iPoint].y) << 8);
 
-		// Loop. FT2 leaves the loop after key off when the sustain point is on the loop end
+		// FT2 exits the loop on key off if sustain coincides with the loop end
 		if ((Envelope.m_Flags & FModuleInstrument::ENVELOPE_FLAG_LOOP) && iPoint == Envelope.m_iLoopEnd && (!bSustain || iPoint != Envelope.m_iSustainStart || bSustainActive))
 		{
 			iPoint = Envelope.m_iLoopStart;
@@ -653,7 +653,7 @@ int FModuleChannel_FT2::ComputeFinalFrequency() const
 
 	if (HasSongFlag(FLAG_LINEAR_FREQUENCY_TABLE))
 	{
-		// FT2 computes the frequency from 9216 - Period in 16 bits, so periods above 9216 wrap around
+		// FT2 wraps periods above 9216 because it subtracts the period from 9216 in 16 bits
 		const uint16 InvPeriod = uint16(12*192*4 - Period);
 		const int Octave = (14 - InvPeriod / 768) & 31;
 		const int Fraction = InvPeriod % 768;
@@ -714,7 +714,7 @@ int FModuleChannel_FT2::HandleNewNote(int NoteNumber, bool bTonePorta)
 		if (AbsoluteNoteNumber < -1 || AbsoluteNoteNumber > MaxNoteNumber)
 			return 0; // Note out of range
 
-		// FT2 starts the sample on note number -1 and update volume but keeps the period and sets no tone portamento target
+		// FT2 starts note -1 and updates volume without changing period or setting a portamento target
 		if (AbsoluteNoteNumber == -1)
 		{
 			if (!bTonePorta)
@@ -752,18 +752,18 @@ int FModuleChannel_FT2::HandleNewNote(int NoteNumber, bool bTonePorta)
 // ----------------------------------------------------------------
 void FModuleChannel_FT2::RetrigNote()
 {
-	// FT2 uses the current instrument and the sample finetune, which drops any portamento, vibrato and E5x
+	// FT2 uses the current instrument and sample finetune and drops portamento, vibrato and E5x
 	if (m_LastNoteNumber != -1)
 		HandleNewNote(m_LastNoteNumber, false);
 }
 
 // ----------------------------------------------------------------
 // Function:	ProcessInstrument
-// Description:	Envelopes, Fade Out, Vibrato
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_FT2::ProcessInstrument(const FModuleState* pState)
 {
-	// FT2 reads the global volume here for each channel in turn, so a change reaches earlier channels on their next volume update
+	// Earlier channels pick up an FT2 global volume change on their next volume update
 	const uint8 GlobalVolume = uint8(pState->GetGlobalVolume());
 	const bool bGlobalVolumeChanged = m_GlobalVolume != GlobalVolume;
 	m_GlobalVolume = GlobalVolume;
@@ -793,8 +793,7 @@ void FModuleChannel_FT2::ProcessInstrument(const FModuleState* pState)
 		FlagMixerChange(F_MOD_MIXERCHANGE_VOLUME);
 	}
 
-	// Envelopes. FT2 steps through the points of the active instrument, which a note switching instrument without retriggering can change
-	// FT2 uses a full volume and centered panning for an instrument without the envelope
+	// FT2 uses the active instrument envelopes or defaults to full volume and centered panning
 	const uint8 EnvelopeVolume = pInstrument->HasVolumeEnvelope() ? uint8(m_VolumeEnvelope.Tick(pInstrument->m_VolumeEnvelope, !m_bKeyOff) >> 8) : 64;
 	if (m_EnvelopeVolume != EnvelopeVolume)
 	{
@@ -893,7 +892,7 @@ int FModuleChannel_FT2::ComputeNotePeriod(int Note, int FineTune) const
 
 // ----------------------------------------------------------------
 // Function:	ComputeTonePeriod
-// Description:	Period of an FT2 note table index
+// Description:	N/A
 // ----------------------------------------------------------------
 int FModuleChannel_FT2::ComputeTonePeriod(int Tone) const
 {
@@ -905,7 +904,7 @@ int FModuleChannel_FT2::ComputeTonePeriod(int Tone) const
 
 // ----------------------------------------------------------------
 // Function:	ComputeArpeggioPeriod
-// Description:	Snap period to the note table and raise it by the arpeggio note
+// Description:	N/A
 // ----------------------------------------------------------------
 int FModuleChannel_FT2::ComputeArpeggioPeriod(int Period, int Note) const
 {
@@ -937,7 +936,6 @@ int FModuleChannel_FT2::ComputeArpeggioPeriod(int Period, int Note) const
 // ----------------------------------------------------------------
 void FModuleChannel_FT2::ResetPeriodAdd()
 {
-	// Reset if previous effect was vibrato or arpeggio. FT2 keeps the period of the previous row on tick 0 of an arpeggio that starts on this row
 	if ((m_PrevEffect == EFFECT_VIBRATO || m_PrevEffect == EFFECT_VOLSLIDE_VIBRATO) && m_Note.m_Effect != EFFECT_VIBRATO && m_Note.m_Effect != EFFECT_VOLSLIDE_VIBRATO)
 		SetPeriodAdd(0);
 	else if (m_PrevEffect == EFFECT_ARPEGGIO && m_PrevEffectParam != 0x0)
@@ -973,7 +971,7 @@ void FModuleChannel_FT2::RetrigEnvelopeVibrato()
 	m_TremorCount = 0;
 	m_MultiRetrigTick = 0;
 
-	// FT2 keeps fading out with the speed of the instrument that retriggered, which is 128 for the empty instrument
+	// FT2 keeps the instrument fade speed or 128 for empty instrument
 	const FModuleInstrument_FT2* pInstrument = GetActiveInstrument();
 	m_FadeOutVolume = 0x8000;
 	m_FadeOutSpeed = pInstrument != nullptr ? pInstrument->m_FadeOut : 128;
@@ -1044,7 +1042,6 @@ void FModuleChannel_FT2::RaisePeriod(int Delta)
 {
 	F_ASSERT(Delta >= 0);
 
-	// FT2 clamps as int16, so periods of 32768 and above are not clamped
 	const uint16 NewPeriod = uint16(GetPeriod() + Delta);
 	SetPeriod(int16(NewPeriod) > MAX_PERIOD - 1 ? MAX_PERIOD - 1 : NewPeriod);
 }
@@ -1057,7 +1054,6 @@ void FModuleChannel_FT2::LowerPeriod(int Delta)
 {
 	F_ASSERT(Delta >= 0);
 
-	// FT2 clamps as int16, so periods of 32768 and above are clamped to 1
 	const uint16 NewPeriod = uint16(GetPeriod() - Delta);
 	SetPeriod(int16(NewPeriod) < 1 ? 1 : NewPeriod);
 }
@@ -1076,9 +1072,10 @@ void FModuleChannel_FT2::InitEffects(FModuleState* pState, int NotePeriod)
 	const uint8 EffectParamY = EffectParam & 0xF;
 	const uint8 VolumeColumn = m_Note.m_VolumeColumn;
 
-	// FT2 also sets the volume for 0x51-0x5F, which SetVolume clamps to 64
 	if (VolumeColumn >= 0x10 && VolumeColumn <= 0x5F)
+	{
 		SetVolume(VolumeColumn - 0x10);
+	}
 	else if (VolumeColumn)
 	{
 		const int8 VolumeColumnParam = VolumeColumn & 0xF;
@@ -1256,8 +1253,6 @@ void FModuleChannel_FT2::InitEffects(FModuleState* pState, int NotePeriod)
 void FModuleChannel_FT2::InitNoteDelay(const FModuleState* pState)
 {
 	ResetPeriodAdd();
-
-	// FT2 skips all tick 0 effects
 	ProcessInstrument(pState);
 }
 
@@ -1416,7 +1411,7 @@ void FModuleChannel_FT2::UpdateTonePorta()
 		SetPeriod(NewPeriod >= m_TonePortaPeriodTarget ? m_TonePortaPeriodTarget : NewPeriod);
 	}
 
-	// FT2 replaces the output period on every slide tick and glissando snaps it to a note. It stays until another effect replaces it
+	// FT2 keeps the last slide period until replaced and snaps each step to a note for glissando
 	SetPeriodAdd(m_GlissandoControl ? ComputeArpeggioPeriod(GetPeriod(), 0) - GetPeriod() : 0);
 }
 
@@ -1484,7 +1479,7 @@ void FModuleChannel_FT2::DoNoteCut(int Delay, int CurrentTick)
 
 // ----------------------------------------------------------------
 // Function:	KeyOff
-// Description:	Release the sustain and cut the volume when there is no volume envelope
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_FT2::KeyOff()
 {
@@ -1495,6 +1490,7 @@ void FModuleChannel_FT2::KeyOff()
 		if (!pInstrument->HasPanningEnvelope())
 			m_PanningEnvelope.KeyOff(pInstrument->m_PanningEnvelope);
 
+		// Cut volume on key off if the instrument has no volume envelope
 		if (pInstrument->HasVolumeEnvelope())
 			m_VolumeEnvelope.KeyOff(pInstrument->m_VolumeEnvelope);
 		else
@@ -1537,7 +1533,7 @@ void FModuleChannel_FT2::DoNoteDelay(FModuleState* pState, int Delay)
 	}
 	else if (VolumeColumn >> 4 == VOLCOL_SET_PANNING_POSITION)
 	{
-		// FT2 ignores key-off panning without an instrument number or panning envelope until the next note or panning slide
+		// FT2 delays key-off panning if both the instrument number and pan envelope are absent
 		const FModuleInstrument_FT2* pInstrument = GetActiveInstrument();
 		if (!IsKeyOffNote() || m_Note.m_iInstrument != -1 || (pInstrument != nullptr && pInstrument->HasPanningEnvelope()))
 			SetPanning((VolumeColumn & 0xF) << 4);
@@ -1685,7 +1681,6 @@ void FModuleChannel_FT2::UpdateTremolo()
 // ----------------------------------------------------------------
 void FModuleChannel_FT2::DoSampleOffset(int SampleOffset)
 {
-	// FT2 only updates the offset memory when a note starts, so not on a key-off note or a tone portamento row
 	if (!GetActiveSample() || m_Note.m_NoteNumber == -1 || IsKeyOffNote() || IsTonePortamento())
 		return;
 

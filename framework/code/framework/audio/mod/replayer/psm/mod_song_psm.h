@@ -28,7 +28,7 @@ public:
 		OP_END								= 0x00,		// Ends the sub song
 		OP_PLAY								= 0x01,		// Pattern ID
 		OP_PLAY_RANGE						= 0x02,		// Pattern ID, first row, end row
-		OP_JUMP_COUNT						= 0x03,		// Line, count. MLPR jumps whatever the count is
+		OP_JUMP_COUNT						= 0x03,		// MLPR jumps to the line regardless of count
 		OP_JUMP								= 0x04,		// Line
 		OP_CHANNEL_FLAGS					= 0x05,		// Channel, bit 0 of the channel flags
 		OP_SPEED							= 0x07,		// Speed
@@ -80,9 +80,9 @@ public:
 	// Returns the sample header of a sample number
 	const LSampleHeader& GetSampleHeader(int i) const { return m_aSampleHeaders[i]; }
 
-	// Returns the vibrato or tremolo waveform value at a position, the ramp falls while the sign position is negative
+	// Returns the vibrato or tremolo waveform value at the given position
 	static uint8 GetWaveform(int Waveform, uint8 Position, uint8 SignPosition);
-	// Sets the nibbles of a vibrato or tremolo that the param has
+	// Update the supplied vibrato or tremolo nibbles
 	static void MergeNibbles(uint8& rValue, uint8 Param);
 
 private:

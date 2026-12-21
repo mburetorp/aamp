@@ -14,7 +14,7 @@ class FModuleSequencer_IT;
 
 // ----------------------------------------------------------------
 // Class:		FModuleVirtualChannel_IT
-// Description:	Impulse Tracker slave channel that plays the notes of a host channel and follows the mix position of the IT2 mixer
+// Description:	Impulse Tracker slave channel
 // ----------------------------------------------------------------
 class FModuleVirtualChannel_IT : public FModuleVirtualChannel
 {
@@ -64,62 +64,62 @@ public:
 	// Returns the frequency in Hz
 	virtual int ComputeFinalFrequency() const override { return GetPeriod(); }
 
-	// Computes the final volume and pan and applies the auto vibrato, UpdateSamples in IT
+	// Update sample volume, pan and auto vibrato
 	void UpdateSample();
-	// Updates the envelopes and fadeout, computes the final volume and pan and applies the auto vibrato, UpdateInstruments in IT
+	// Update instrument envelopes, fadeout, volume, pan and auto vibrato
 	void UpdateInstrument();
-	// Sets the voice state the log reads and steps the mix position over a tick like the IT2 mixer
+	// Update the voice and advance the mixer by one tick
 	void UpdateMixer(int nMixSamples);
-	// Restores the volume and frequency that effects changed for one tick, the first step of Update in IT for the next tick
+	// Undo temporary volume and frequency changes
 	void RestoreTickValues();
-	// Recalculates the final volume and pan on the next update
+	// Recalculate the final volume and pan on the next update
 	void RecalculateVolume() { m_Flags |= FLAG_RECALC_PAN | FLAG_RECALC_VOLUME; }
-	// Copies the state of another slave and keeps the voice of the virtual channel
+	// Copy slave state and retain the current voice
 	void CopySlave(const FModuleVirtualChannel_IT& Source);
 	// Returns the host channel of the slave or nullptr
 	const FModuleChannel_IT* GetHost() const { return m_pHost; }
 	// Returns the value a letter of a MIDI macro sends for the slave or -1 for a letter that sends nothing
 	int GetMacroValue(int Letter, int GlobalVolume) const;
 
-	// Slides the frequency up, or down for a negative value, with Amiga or linear slides
+	// Raise pitch or lower it for negative values
 	void PitchSlideUp(int SlideValue);
-	// Slides the frequency down, or up for a negative value
+	// Lower pitch or raise it for negative values
 	void PitchSlideDown(int SlideValue) { PitchSlideUp(-SlideValue); }
-	// Slides the frequency up by 1/768 octave steps, or down for a negative value, with the tables of IT2.14
+	// Slide pitch in steps of 1/768 octave
 	void PitchSlideUpLinear(int SlideValue);
-	// Slides the frequency up by Amiga periods, or down for a negative value, with the integer division of IT2.14
+	// Slide pitch in Amiga periods
 	void PitchSlideUpAmiga(int SlideValue);
 
 	// Returns the value of the IT2 sine (0), ramp down (1) or square (2) waveform at a position
 	static int8 GetFineWaveform(int Waveform, uint8 Position);
 
 private:
-	// Applies the auto vibrato of the sample
+	// Apply sample auto vibrato
 	void UpdateAutoVibrato();
-	// Selects the loop to play from the sample and the note off state
+	// Use the sustain loop until note off if available
 	void GetLoopInformation();
-	// Stops the slave at the sample end
+	// Stop the slave at the sample end
 	void EndSample();
-	// Stops the slave when a slide takes the frequency out of range
+	// Stop the slave when a slide takes the frequency out of range
 	void CutSlide();
-	// Moves the mix position over a number of samples with a signed delta like the mix functions
+	// Advance the mix position by the requested sample count
 	void StepPosition(int32 Delta, uint32 nSamples);
-	// Steps the position of a slave mixed at zero volume
+	// Advance a silent voice
 	void StepZeroVolume(uint32 nSamples);
-	// Steps the position of a mixed slave and returns the number of samples mixed
+	// Advance the voice, returns the number of samples mixed
 	uint32 StepMixed(uint32 nSamples);
-	// Returns the song, which is an IT song in the IT replayer
+	// Returns the IT song
 	const FModuleSong_IT* GetSong() const;
 
-	// Ramps a mixer volume towards a destination over a number of samples like the mix functions
+	// Ramp volume towards the target over the given sample count
 	static void RampVolume(int32& rVolume, int32 Destination, uint32 nSamples);
-	// Steps an envelope a tick. Returns true when the envelope has passed the last point
+	// Advance the envelope one tick, returns true at the end
 	static bool UpdateEnvelope(const FModuleInstrument::LEnvelope& Envelope, LEnvelopeState& rState, bool bSustainReleased);
 
 private:
 	using LLoopMode = FModuleWaveform::LLoopMode;
 
-	FModuleSequencer_IT* m_pSequencer;						// Song flow shared by all channels
+	FModuleSequencer_IT* m_pSequencer;
 	FModuleChannel_IT* m_pHost = nullptr;					// Host channel that plays on the slave
 	const FModuleSample* m_pSample = nullptr;				// Sample that plays
 	const FModuleInstrument_IT* m_pInstrument = nullptr;	// Instrument that plays in instrument mode
@@ -140,8 +140,8 @@ private:
 	int32 m_RightVolume = 0;								// Right mixer volume (0 - 16384)
 	int32 m_OldLeftVolume = 0;								// Left mixer volume the volume ramp starts from
 	int32 m_OldRightVolume = 0;								// Right mixer volume the volume ramp starts from
-	int m_LastVolumeL = 0;									// Left final volume of the last VOLUME change
-	int m_LastVolumeR = 0;									// Right final volume of the last VOLUME change
+	int32 m_LastVolumeL = 0;								// Left final volume of the last VOLUME change
+	int32 m_LastVolumeR = 0;								// Right final volume of the last VOLUME change
 	LLoopMode m_LoopMode = LLoopMode::NONE;					// Mode of the loop that plays
 
 	uint16 m_Flags = FLAG_NOTE_STOP;						// FLAG_* of the slave
@@ -160,7 +160,7 @@ private:
 	uint8 m_Pan = 0;										// Pan of the tick (0 - 64 or PAN_SURROUND)
 	uint8 m_PanSet = 0;										// Pan without the effects of the tick
 	uint8 m_FinalPan = 0;									// Pan with the separation (0 - 64 or PAN_SURROUND)
-	uint8 m_ShowPan = 0;									// Pan with the envelope and without the separation, which the y letter of a macro sends
+	uint8 m_ShowPan = 0;									// Macro letter y sends pan after the envelope but before separation
 	uint8 m_FilterQ = 0;									// Resonance (0 - 127)
 	uint8 m_FinalVolume128 = 0;								// Final volume (0 - 128) that voice stealing compares
 	uint8 m_Note = 0;										// Pattern note that started the slave

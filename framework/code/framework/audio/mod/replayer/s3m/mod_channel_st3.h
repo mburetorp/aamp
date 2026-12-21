@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleChannel_ST3
-// Description:	Scream Tracker 3 emulation
+// Description:	Scream Tracker 3 channel
 // ----------------------------------------------------------------
 class FModuleChannel_ST3 : public FModuleChannel
 {
@@ -78,9 +78,9 @@ public:
 
 	// Called every time a new pattern is played
 	virtual void ResetPattern(FModuleState*) override { m_WaveformRandom = 0; }
-	// Reads the event of the channel on a row
+	// Read the row event
 	virtual void ProcessRow(FModuleState* pState, const FModuleNote& Note) override;
-	// Runs the effects on the ticks after the row is read
+	// Run effects after tick 0
 	virtual void ProcessEffects(FModuleState* pState) override;
 
 	// Compute final volume including the global volume
@@ -91,13 +91,13 @@ public:
 	virtual bool HasFinalPeriod() const override { return GetCurrentPeriod() != 0; }
 
 private:
-	// Plays the instrument, note and volume of the row
+	// Play the instrument, note and volume of the row
 	void ProcessNote();
-	// Plays the instrument, note and volume of the row on an AdLib channel
+	// Play the row on an AdLib channel
 	void ProcessAdlibNote();
-	// Triggers or keys off the note of the row
+	// Trigger or key off the note of the row
 	void HandleNewNote();
-	// Runs the effects on tick 0
+	// Run the effects on tick 0
 	void InitEffects(FModuleState* pState);
 
 	// Returns the period with all modifiers applied
@@ -107,52 +107,52 @@ private:
 	// Returns the period of a note at a C4 frequency
 	int ComputeNotePeriod(int Note, int C4Frequency) const;
 
-	// Resets the volume and C4 frequency to the sample
+	// Restore sample volume and C4 frequency
 	void ResetInstrument();
-	// Sets the volume, which is the only time a voice picks up the global volume
+	// Apply global volume only when setting voice volume
 	void UpdateVolume(int Volume);
-	// Sets the period within the limits
+	// Set the period within the limits
 	void SetPeriodWithLimit(int Period);
-	// Clears the period modifier
+	// Clear the period modifier
 	void ResetPeriodAdd();
 
-	// Starts the arpeggio on tick 0
+	// Start the arpeggio on tick 0
 	void InitArpeggio();
-	// Plays the note and the two notes of the parameter in turn
+	// Cycle through the base note and two arpeggio notes
 	void UpdateArpeggio(int Tick);
-	// Starts the volume slide on tick 0
+	// Start the volume slide on tick 0
 	void InitVolumeSlide();
-	// Slides the volume and returns true if it slid
+	// Slide volume, returns true if applied
 	bool UpdateVolumeSlide(int Tick);
-	// Starts the portamento up on tick 0
+	// Start the portamento up on tick 0
 	void InitPortaUp();
-	// Slides the pitch up
+	// Slide the pitch up
 	void UpdatePortaUp(int Tick);
-	// Starts the portamento down on tick 0
+	// Start the portamento down on tick 0
 	void InitPortaDown();
-	// Slides the pitch down
+	// Slide the pitch down
 	void UpdatePortaDown(int Tick);
-	// Slides the period to the target
+	// Slide the period to the target
 	void UpdateTonePorta();
-	// Rounds the period to a note
+	// Round the period to a note
 	void UpdateGlissando();
-	// H and U store their parameter after tick 0 only and write it back like G
+	// Update the H or U vibrato parameter after tick 0
 	void UpdateVibratoParam();
-	// Moves the period by the vibrato wave
+	// Apply vibrato to the period
 	void UpdateVibrato(const bool bFine);
-	// Moves the volume by the tremolo wave
+	// Apply tremolo to the volume
 	void UpdateTremolo();
-	// Turns the volume on and off
+	// Turn the volume on and off
 	void UpdateTremor();
-	// Triggers the note again and changes the volume
+	// Trigger the note again and change the volume
 	void UpdateRetrig();
-	// Stops the voice on the cut tick
+	// Stop the voice on the cut tick
 	void DoNoteCut();
-	// Stops the voice so it can resume
+	// Stop the voice so it can resume
 	void PauseVoice();
-	// Resumes a voice stopped by a note cut
+	// Resume a voice stopped by a note cut
 	void ResumeNoteCut();
-	// Plays the delayed note on the delay tick
+	// Play the delayed note on the delay tick
 	void DoNoteDelay();
 
 	// Returns true if the row has a tone portamento
@@ -167,7 +167,7 @@ private:
 	const FModuleSong_ST3* GetSong() const { return m_pSequencer->GetSong(); }
 
 private:
-	FModuleSequencer_ST3* m_pSequencer;		// Song flow shared by all channels
+	FModuleSequencer_ST3* m_pSequencer;
 	int32 m_SampleOffset = 0;
 	int32 m_SampleOffset00 = 0;
 	uint16 m_WaveformRandom = 0;

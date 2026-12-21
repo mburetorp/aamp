@@ -10,7 +10,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleInstrument_IT
-// Description:	N/A
+// Description:	Impulse Tracker instrument
 // ----------------------------------------------------------------
 class FModuleInstrument_IT : public FModuleInstrument
 {
@@ -79,7 +79,7 @@ public:
 	bool HasFlag(int Flag) const { return (m_Flags & Flag) != 0; }
 	// Returns the initial volume of a channel (0 - 64)
 	int GetInitialChannelVolume(int i) const { return m_aInitialChannelVolume[i]; }
-	// Returns the 9 MIDI commands, 16 SFx macros and 128 Zxx macros of 32 characters, empty if there are none
+	// Returns the MIDI configuration or an empty array
 	const FArray<char>& GetMIDIConfiguration() const { return m_MIDIConfiguration; }
 	// Returns an instrument by index
 	const FModuleInstrument_IT& GetInstrument(int i) const { return static_cast<const FModuleInstrument_IT&>(FModuleSong::GetInstrument(i)); }

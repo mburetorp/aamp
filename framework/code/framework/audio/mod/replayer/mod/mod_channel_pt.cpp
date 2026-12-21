@@ -37,7 +37,7 @@ void FModuleChannel_PT::ProcessRow(FModuleState* pState, const FModuleNote& Note
 {
 	m_Note = Note;
 
-	// PT sets the period and volume back on every row, so vibrato, arpeggio and tremolo never last into tick 0. The period stays on a row that keeps it
+	// PT resets volume and usually period on tick 0 to end vibrato, arpeggio and tremolo
 	if (!IsPeriodKept())
 		SetPeriodAdd(0);
 
@@ -67,7 +67,7 @@ void FModuleChannel_PT::ProcessRow(FModuleState* pState, const FModuleNote& Note
 
 // ----------------------------------------------------------------
 // Function:	ProcessEffects
-// Description:	On tick > 0 and on tick 0 of a pattern delay repeat
+// Description:	Run effects after tick 0 and on delayed repeats
 // ----------------------------------------------------------------
 void FModuleChannel_PT::ProcessEffects(FModuleState* pState)
 {
@@ -362,7 +362,7 @@ void FModuleChannel_PT::InitEffects(FModuleState* pState, int NotePeriod)
 // ----------------------------------------------------------------
 int FModuleChannel_PT::ComputeFinalPeriod() const
 {
-	// Paula plays periods below 113 at 113, which cuts off vibrato and arpeggio above B-3 and a B-3 with positive finetune. A note above B-3 from another tracker plays on
+	// Paula limits pitch effects to period 113 but still plays notes above B-3 from other trackers
 	if (HasSongFlag(FLAG_PAULA_LIMITS) && GetPeriod() >= FModuleUtil::MOD_PERIOD_TABLE[GetFineTune()][NOTE_PT_MAX])
 		return FMax(GetPeriod() + GetPeriodAdd(), PORTA_PERIOD_MIN);
 
@@ -380,11 +380,10 @@ int FModuleChannel_PT::ComputeNotePeriod(int Note, int FineTune) const
 
 // ----------------------------------------------------------------
 // Function:	ComputeArpeggioPeriod
-// Description:	Period of the note a number of notes above the current period
+// Description:	N/A
 // ----------------------------------------------------------------
 int FModuleChannel_PT::ComputeArpeggioPeriod(int nNotes) const
 {
-	// PT finds the first note at or below the period in the period table and steps up from it
 	const int16* aPeriods = FModuleUtil::MOD_PERIOD_TABLE[GetFineTune()];
 	const int nPeriods = FModuleUtil::MOD_PERIOD_NOTES;
 
@@ -448,13 +447,11 @@ void FModuleChannel_PT::DoVolumeSlide(int UpSpeed, int DownSpeed)
 // ----------------------------------------------------------------
 void FModuleChannel_PT::DoPortaUp(int Speed)
 {
-	// PT sets the period on every slide, which ends a period kept by E1x
 	SetPeriodAdd(0);
 
 	if (GetPeriod() == 0)
 		return;
 
-	// PT stops at B-3 but a note above it from another tracker slides on
 	if (HasSongFlag(FLAG_PORTA_LIMITS) && GetPeriod() >= PORTA_PERIOD_MIN)
 		SetPeriod(FMax(GetPeriod() - Speed, PORTA_PERIOD_MIN));
 	else
@@ -467,7 +464,6 @@ void FModuleChannel_PT::DoPortaUp(int Speed)
 // ----------------------------------------------------------------
 void FModuleChannel_PT::DoPortaDown(int Speed)
 {
-	// PT sets the period on every slide, which ends a period kept by E2x
 	SetPeriodAdd(0);
 
 	if (GetPeriod() == 0)
@@ -528,10 +524,8 @@ void FModuleChannel_PT::UpdateTonePorta()
 // ----------------------------------------------------------------
 void FModuleChannel_PT::DoRetrig(int Interval, int Tick)
 {
-	// PT retriggers on every multiple of the interval except tick 0 of a row with a note, which already triggered
 	if (Interval > 0 && Tick % Interval == 0 && (Tick > 0 || m_Note.m_NoteNumber == -1))
 	{
-		// PT sets the period on a retrigger, which ends a period kept by E9x
 		SetPeriodAdd(0);
 		RetrigVoice();
 	}
@@ -714,7 +708,7 @@ void FModuleChannel_PT::DoSampleOffset(int SampleOffset)
 
 // ----------------------------------------------------------------
 // Function:	DoProtrackerSampleOffset
-// Description:	PT adds the offset to the sample start on every 9xx row
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_PT::DoProtrackerSampleOffset(int SampleOffset)
 {
@@ -736,7 +730,7 @@ void FModuleChannel_PT::DoProtrackerSampleOffset(int SampleOffset)
 		return;
 	}
 
-	// PT adds the offset again after the note triggers, so the next trigger starts twice as far in
+	// PT reapplies the offset after triggering and doubles it for the next start
 	SetTrigPosition(m_SampleStart);
 	AddSampleOffset();
 }
@@ -805,7 +799,7 @@ bool FModuleChannel_PT::IsNoteDelay() const
 
 // ----------------------------------------------------------------
 // Function:	IsPeriodKept
-// Description:	PT only sets the period on tick 0 for a note or an effect other than 9, B, C, D, E and F
+// Description:	Returns true if the previous period carries over to tick 0
 // ----------------------------------------------------------------
 bool FModuleChannel_PT::IsPeriodKept() const
 {

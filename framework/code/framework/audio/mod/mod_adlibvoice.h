@@ -15,7 +15,7 @@ struct OPL2_t;
 
 // ----------------------------------------------------------------
 // Class:		FModuleAdlibVoice
-// Description:	Plays the AdLib channels of an S3M song on a dedicated emulated OPL2
+// Description:	AdLib playback using OPL2 emulation
 // ----------------------------------------------------------------
 class FModuleAdlibVoice
 {
@@ -42,14 +42,14 @@ public:
 	void SetMute(int iChannel, bool bMute);
 	// Set the frequency of a channel in Hz
 	void SetFrequency(int iChannel, int Frequency);
-	// Key on a channel, which plays a note that is already on again if bRetrig is set
+	// Start a note or retrigger an active note if bRetrig is set
 	void KeyOn(int iChannel, bool bRetrig);
 	// Key off a channel
 	void KeyOff(int iChannel);
 	// Only keep the registers while seeking and key off every channel when done
 	void SetSeek(bool bSeek);
 
-	// Returns true, since the chip always plays
+	// Voice is always playing
 	bool IsPlaying() const { return true; }
 	// Returns the estimated RMS of a channel (0 - 8) from the operator levels
 	float32 GetRMS(int iChannel) const { return m_aRMS[iChannel]; }

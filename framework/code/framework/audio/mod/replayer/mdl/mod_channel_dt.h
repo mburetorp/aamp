@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleChannel_DT
-// Description:	Digitrakker 3.2 channel on GUS
+// Description:	Digitrakker channel
 // ----------------------------------------------------------------
 class FModuleChannel_DT : public FModuleChannel
 {
@@ -91,14 +91,14 @@ public:
 	// Effect column with the effect state
 	struct LColumn
 	{
-		// Sets a word of the data
+		// Write a 16-bit value
 		void SetWord(int i, uint16 Value) { m_aData[i] = uint8(Value); m_aData[i + 1] = uint8(Value >> 8); }
 		// Returns a word of the data
 		uint16 GetWord(int i) const { return uint16(m_aData[i] | m_aData[i + 1] << 8); }
 
-		uint8 m_RowEffect = 0;							// Effect of the row, which a pattern delay runs again
+		uint8 m_RowEffect = 0;							// Row effect repeated on pattern delay
 		uint8 m_Param = 0;
-		uint8 m_Effect = 0;								// Effect of the ticks, which a fine slide clears
+		uint8 m_Effect = 0;								// Tick effect cleared by fine slides
 		uint8 m_aData[8] = {};							// Effect state, the E command * 2 first for E
 	};
 
@@ -117,11 +117,11 @@ public:
 	explicit FModuleChannel_DT(FModuleSequencer_DT* pSequencer);
 	~FModuleChannel_DT() = default;
 
-	// Called every time a new pattern is played
+	// Clear the pattern loop row
 	virtual void ResetPattern(FModuleState*) override;
-	// Reads the cell of the channel on a row and runs the effects of the row
+	// Read the cell and run row effects
 	virtual void ProcessRow(FModuleState*, const FModuleNote&) override;
-	// Runs a tick after the row or the row again for a pattern delay
+	// Run a later tick or repeat a delayed row
 	virtual void ProcessEffects(FModuleState*) override;
 	// Returns the pattern loop row and count of the channel
 	virtual uint32 GetPatternLoopState() const override { return m_LoopCount != 0 ? uint32(m_LoopRow) << 8 | m_LoopCount : 0; }
@@ -133,52 +133,52 @@ public:
 	// Returns true if the voice has a rate
 	virtual bool HasFinalPeriod() const override { return m_Rate > 0; }
 
-	// Runs the fadeout, the envelopes, the pan and the auto vibrato of the tick
+	// Update fadeout, envelopes, pan and auto vibrato
 	void UpdateChannel();
-	// Updates the voice the way the GUS driver does after the tick
+	// Update the GUS voice after the tick
 	void UpdateVoice();
 
 private:
-	// Runs the effects of a row, reading the cell unless the row repeats for a pattern delay
+	// Run row effects without rereading the cell on a delayed repeat
 	void RunRow(int iPattern, int Row, bool bRepeat);
-	// Runs the effects of a tick after the row
+	// Run effects after tick 0
 	void RunTick(int Tick);
-	// Reads the note, instrument and volume of the cell
+	// Read the cell note, instrument and volume
 	void ReadNote(const uint8* pCell);
-	// Sets up the voice for the sample of the channel, which the driver starts
+	// Prepare the sample for playback
 	void StartSample();
 
-	// Runs the effect of the first column on the row
+	// Run the first column effect on the row
 	void RunRowEffect1(const uint8* pCell);
-	// Runs the effect of the second column on the row
+	// Run the second column effect on the row
 	void RunRowEffect2(const uint8* pCell);
-	// Runs an effect that both columns have on the row
+	// Run a row effect supported by either column
 	void RunRowSharedEffect(LColumn& rColumn, uint8 Param, const uint8* pCell);
-	// Runs an E command on the row
+	// Run an E command on the row
 	void RunRowExtended(LColumn& rColumn, uint8 Param, const uint8* pCell);
-	// Runs the effect of the first column on a tick
+	// Run the first column effect on a tick
 	void RunTickEffect1(int Tick);
-	// Runs the effect of the second column on a tick
+	// Run the second column effect on a tick
 	void RunTickEffect2();
-	// Runs an E command on a tick
+	// Run an E command on a tick
 	void RunTickExtended(LColumn& rColumn);
 
-	// Sets the slide of 1xx and 2xx or slides once for a fine slide
+	// Start a pitch slide or apply a fine slide once
 	void DoPortamento(LColumn& rColumn, uint8 Param, int Direction);
-	// Sets the vibrato period
+	// Set the vibrato period
 	void DoVibrato(LColumn& rColumn);
-	// Sets the tremolo volume
+	// Set the tremolo volume
 	void DoTremolo(LColumn& rColumn);
-	// Adds to the volume up to 254
+	// Add to the volume up to 254
 	void AddVolume(uint8 Value);
-	// Takes from the volume down to 0
+	// Reduce volume to a minimum of 0
 	void SubtractVolume(uint8 Value);
-	// Sets a note cut, limited to the speed - 1
+	// Schedule a note cut by the last tick
 	void SetNoteCut(LColumn& rColumn, uint8 Ticks);
 
-	// Runs an envelope for a tick
+	// Run an envelope for a tick
 	void RunEnvelope(LEnvelope& rEnvelope, FModuleSong_DT::LEnvelope Kind);
-	// Starts an envelope from the first point on the next tick
+	// Restart the envelope on the next tick
 	void StartEnvelope(LEnvelope& rEnvelope, uint8 iEnvelope);
 
 	// Returns the loop variant of a sample the voice control plays
@@ -191,13 +191,13 @@ private:
 	static uint8 GetNibbleMemory(uint8& rMemory, uint8 Param);
 
 private:
-	FModuleSequencer_DT* m_pSequencer;		// Song flow
-
-	LColumn m_aColumns[2];					// Effect columns
+	FModuleSequencer_DT* m_pSequencer;
+	FModuleSong_DT::LSampleVariant m_Variant = FModuleSong_DT::SAMPLE_VARIANT_NONE;
 	LEnvelope m_aEnvelopes[FModuleSong_DT::NUM_ENVELOPES];
+	LColumn m_aColumns[2];					// Effect columns
 	uint32 m_Offset = 0;					// Start offset in bytes, sent with the start
-	uint32 m_SampleEnd = 0;					// Last byte of the voice, which limits EFx
-	uint32 m_C4Frequency = 0;				// C4 frequency of the sample, which E5x tunes
+	uint32 m_SampleEnd = 0;					// Last voice byte limits EFx
+	uint32 m_C4Frequency = 0;				// Sample C4 frequency tuned by E5x
 	uint32 m_Rate = 0;						// Rate GUS plays, 0 for none
 	int16 m_AutoVibrato = 0;				// Period offset of the auto vibrato
 	uint16 m_Period = 0;					// GUS plays C4 frequency * 3421 / period Hz
@@ -235,7 +235,6 @@ private:
 	uint8 m_RetriggerParam = 0;				// I and E9
 	uint8 m_PanSlideParam = 0;				// E1 and E2
 	uint8 m_MainVolumeParam = 0;			// EA and EB
-	FModuleSong_DT::LSampleVariant m_Variant = FModuleSong_DT::SAMPLE_VARIANT_NONE;	// Variant of the sample the voice plays
 	uint8 m_iVoiceInstrument = 0;			// Instrument number the voice started with
 	uint8 m_iVoiceSample = 0;				// Sample the voice plays
 	bool m_bStart = false;					// Driver starts the voice

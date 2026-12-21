@@ -15,13 +15,13 @@ class FModuleVirtualChannel_IT;
 
 // ----------------------------------------------------------------
 // Class:		FModuleSequencer_IT
-// Description:	Impulse Tracker song flow and the slave channels it mixes
+// Description:	Impulse Tracker sequencer
 // ----------------------------------------------------------------
 class FModuleSequencer_IT : public FModuleSequencer
 {
 public:
 	static constexpr int MAX_PATTERNS				= 200;				// Number of patterns, orders from 200 and up are the separator and the song end 0xFF
-	static constexpr int ORDER_SEPARATOR			= 0xFE;				// Order that separates the sections (+++), which the song flow skips
+	static constexpr int ORDER_SEPARATOR			= 0xFE;				// Skip section separators (+++) during playback
 	static constexpr int MIDI_CONFIGURATION_SIZE	= (9+16+128) * 32;	// Size of the MIDI configuration, 9 commands, 16 SFx macros and 128 Zxx macros of 32 characters each
 	static constexpr int MIDI_COMMAND_START			= 0x000;			// Offset of the start command in the MIDI configuration, sent when the song starts
 	static constexpr int MIDI_COMMAND_TICK			= 0x040;			// Offset of the tick command in the MIDI configuration, sent at the start of every tick
@@ -33,41 +33,41 @@ public:
 	FModuleSequencer_IT(const FModuleSong* pSong, FModuleState* pState);
 	~FModuleSequencer_IT();
 
-	// Creates an Impulse Tracker host channel
+	// Create an Impulse Tracker host channel
 	virtual FModuleChannel* CreateChannel() override;
-	// Collects the slave channels, one per host channel in sample mode and 256 in instrument mode
+	// Collect the slave channels for mixing
 	virtual void CollectVirtualChannels(const FArray<FModuleChannel*>& Channels, FArray<FModuleVirtualChannel*>& rVirtualChannels) override;
 
-	// Returns false if no order from iOrder plays a pattern
+	// Set starting order to iOrder
 	virtual bool SetStartOrder(int iOrder) override;
-	// Moves to the next row or order like the row tick of UpdateData in IT and reads the note memory of rows skipped by a jump
+	// Advance playback and update note memory after jumps
 	virtual bool ResetRow() override;
-	// Ends the song, which ResetRow found
+	// Return false to signal the end of the song
 	virtual bool SetNextOrder() override;
-	// Updates the slave channels and steps their mix position of a tick
+	// Advance slave channels by one tick
 	virtual void ProcessVirtualChannels() override;
 
-	// Set global volume (0 - 128) and recalculate the volume and pan of all slave channels, Vxx and Wxy in IT
+	// Set global volume (0 - 128)
 	void SetGlobalVolume(int GlobalVolume);
-	// Moves to an order after the current row, Bxx in IT
+	// Jump to the requested order after this row
 	void SetPatternJump(int iOrder);
-	// Breaks to a row of the next order after the current row unless a pattern loop jumps back, Cxx in IT
+	// Break to the next order unless a pattern loop takes priority
 	void SetPatternBreak(int Row);
-	// Jumps back to a row of the pattern after the current row, SBx in IT
+	// Jump back to the loop row after this row
 	void SetPatternRepeatPos(int Row);
-	// Repeats the current row unless an earlier SEx on the row set the repeats
+	// Apply only the first pattern delay on the row
 	void SetPatternDelay(int Delay);
 
 	// Add ticks to the current row
 	void AddExtraTicks(int nTicks) { m_pState->AddExtraTicks(nTicks); }
-	// Sends a macro of the MIDI configuration, MIDITranslate in IT. The driver only interprets the filter commands and the host and slave can be nullptr
+	// Process a MIDI filter macro with optional host and slave channels
 	void SendMIDIMacro(const FModuleChannel_IT* pHost, FModuleVirtualChannel_IT* pSlave, int Input);
 	// Returns the next value of the IT random generator, Random in IT
 	uint8 GenerateRandom();
 
-	// Sends the filter command of a type (0 for cutoff, 1 for resonance) and a value (0 - 127) of a host channel, SetFilterCutoff and SetFilterResonance in IT
+	// Set filter cutoff (0) or resonance (1) from 0 to 127
 	void SetFilter(const FModuleChannel_IT* pHost, FModuleVirtualChannel_IT* pSlave, int Type, int Value);
-	// Sets the slave of the last new note that the envelopes with carry continue from, LastSlaveChannel in IT
+	// Remember the slave for envelope carry
 	void SetLastSlave(const FModuleVirtualChannel_IT* pSlave) { m_pLastSlave = pSlave; }
 	// Set ticks per row
 	void SetSpeed(int Speed) { m_pState->SetSpeed(Speed); }
@@ -84,7 +84,7 @@ public:
 	uint8 GetGlobalVolume() const { return m_GlobalVolume; }
 	// Returns the tempo (BPM)
 	int GetTempo() const { return m_pState->GetTempo(); }
-	// Returns a filter parameter of the driver, the cutoff (0 - 127) of a host channel and 64 after it the resonance (0 - 127)
+	// Returns cutoff for indices 0 - 63 or resonance for 64 - 127
 	uint8 GetFilterParameter(int iParameter) const { return m_aFilterParameters[iParameter]; }
 	// Returns the song
 	const FModuleSong_IT* GetSong() const { return m_pSong; }
@@ -94,15 +94,15 @@ public:
 	const FModuleVirtualChannel_IT* GetLastSlave() const { return m_pLastSlave; }
 
 private:
-	// Returns the first order from iOrder that plays a pattern or -1 if none does. The search can wrap to order 0 once at the song end like IT2
+	// Returns the first playable order from iOrder or -1 if none is found
 	int FindOrder(int iOrder, bool bWrap = true) const;
-	// Reads the note memory from the rows before the current row of a new pattern or a row that a jump moved to
+	// Update note memory from earlier rows in the pattern
 	void SkipToRow();
-	// Sends a byte to the driver, which only interprets the filter commands F0 F0 xx yy and FA, FC or FF to reset the filters, SendUARTOut in IT
+	// Process one MIDI byte for filter changes and resets
 	void SendMIDIByte(const FModuleChannel_IT* pHost, FModuleVirtualChannel_IT* pSlave, uint8 Data);
-	// Turns the filters of all host channels off
+	// Disable all host filters
 	void ResetFilters();
-	// Sets the MIDI configuration that IT2 uses for a song without one
+	// Use the default IT2 MIDI configuration
 	void SetDefaultMIDIConfiguration();
 
 private:
@@ -122,7 +122,7 @@ private:
 	uint16 m_RandomSeed2 = 0x5678;										// Second seed of the random generator of IT
 	uint8 m_GlobalVolume;												// Global volume (0 - 128)
 	uint8 m_aFilterParameters[2 * F_MOD_MAX_CHANNELS];					// Cutoff and resonance of the host channels
-	uint8 m_LastMIDIByte = 0xFF;										// Last status byte, which is not sent again
+	uint8 m_LastMIDIByte = 0xFF;										// Suppress repeated status bytes
 	uint8 m_MIDIInterpretState = 0;										// Bytes of a filter command received
 	uint8 m_MIDIInterpretType = 0;										// Type of the filter command, 0 for cutoff and 1 for resonance
 	char m_aMIDIConfiguration[MIDI_CONFIGURATION_SIZE];					// Commands and macros of the MIDI configuration as text

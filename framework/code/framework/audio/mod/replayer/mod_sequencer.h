@@ -15,7 +15,7 @@ class FModuleState;
 
 // ----------------------------------------------------------------
 // Class:		FModuleSequencer
-// Description:	Song flow of the emulated tracker
+// Description:	Base class for tracker sequencers
 // ----------------------------------------------------------------
 class FModuleSequencer
 {
@@ -25,39 +25,38 @@ public:
 	explicit FModuleSequencer(FModuleState* pState);
 	virtual ~FModuleSequencer() = default;
 
-	// Creates the sequencer of the tracker the song emulates
+	// Create the tracker sequencer
 	static FUniquePtr<FModuleSequencer> Create(const FModuleSong* pSong, FModuleState* pState);
 
-	// Creates a channel of the emulated tracker
+	// Create a channel of the emulated tracker
 	virtual FModuleChannel* CreateChannel() pure;
-	// Collects the virtual channels to mix in index order. Each channel is a virtual channel itself by default
+	// Collect virtual channels in index order
 	virtual void CollectVirtualChannels(const FArray<FModuleChannel*>& Channels, FArray<FModuleVirtualChannel*>& rVirtualChannels);
-	// Collects channel indices in process order (default is index order)
+	// Collect channel indices in playback order
 	virtual void CollectProcessOrder(int nChannels, FArray<int>& rProcessOrder);
 
-	// Moves to the order the song starts at. Returns false if no pattern can play from it
+	// Set starting order to iOrder
 	virtual bool SetStartOrder(int iOrder);
-	// Called every time a new pattern is played
+	// Prepare for a new pattern
 	virtual void ResetPattern() { }
-	// Called on tick 0 of a row before the channels read it
+	// Process tick 0 before channels read the row
 	virtual void ProcessRow() { }
-	// Applies the jumps of the previous row on tick 0. Returns true if the position moved. A tracker without jumps never moves
+	// Apply pending jumps, returns true if the position changed
 	virtual bool ResetRow() { return false; }
-	// Counts down a pattern delay on tick 0. Returns true if the current row repeats instead of a new row being read
+	// Advance the delay, returns true if the row repeats
 	virtual bool StepPatternDelay();
-	// Moves to the next order at the end of a pattern. Returns false if the song has ended
+	// Advance at pattern end, returns false at song end
 	virtual bool SetNextOrder();
-	// Called every tick after the channels are processed and before the mixer changes of the virtual channels are applied
+	// Update virtual channels before applying mixer changes
 	virtual void ProcessVirtualChannels() { }
-	// Returns the pattern loop state in one value for a tracker that keeps it outside the channels, 0 when no loop runs
+	// Returns the shared pattern loop state or 0 outside a loop
 	virtual uint32 GetPatternLoopState() const { return 0; }
 
 protected:
-	// Called in place of ResetRow on tick 0 of a repeated pattern delay row
+	// Handle tick 0 when a pattern delay repeats the current row
 	virtual void ResetPatternDelayRow() { }
 
 protected:
 	FModuleState* m_pState;
-
-	int m_PatternDelay = 0;				// Repeats of the current row left, which the subclass sets for a pattern delay
+	int32 m_PatternDelay = 0;			// Remaining row repeats for pattern delay
 };

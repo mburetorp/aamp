@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleSequencer_ST2
-// Description:	Following the replayer of Scream Tracker 2.21
+// Description:	Scream Tracker 2 sequencer
 // ----------------------------------------------------------------
 class FModuleSequencer_ST2 : public FModuleSequencer
 {
@@ -19,26 +19,26 @@ public:
 	FModuleSequencer_ST2(const FModuleSong* pSong, FModuleState* pState);
 	~FModuleSequencer_ST2() = default;
 
-	// Creates a Scream Tracker 2 channel
+	// Create a Scream Tracker 2 channel
 	virtual FModuleChannel* CreateChannel() override;
 
-	// Sets the tempo of the header and enters the order
+	// Set starting order to iOrder
 	virtual bool SetStartOrder(int iOrder) override;
-	// Enters the next order after a pattern break
+	// Enter the next order after a pattern break
 	virtual bool ResetRow() override;
-	// Enters the next order at the end of the pattern. Returns false if the song has ended
+	// Enter the next order at pattern end, returns false at song end
 	virtual bool SetNextOrder() override;
-	// Sets the length of the tick
+	// Set the length of the tick
 	virtual void ProcessVirtualChannels() override;
 
-	// Effect: Sets the speed and tempo from a tempo byte
+	// Set speed and tempo from a tempo byte
 	void DoSetTempo(uint8 Tempo);
-	// Effect: Sets the order that plays after the pattern
+	// Set the order that plays after the pattern
 	void DoPatternJump(int iOrder);
-	// Effect: Ends the pattern after the row
+	// End the pattern after the row
 	void DoPatternBreak();
 
-	// Sets the C2 rate of a sample loaded on the row
+	// Set the C2 rate of a sample loaded on the row
 	void SetRowC2Frequency(uint16 C2Frequency) { m_RowC2Frequency = C2Frequency; }
 	// Returns the C2 rate of the last sample loaded on the row
 	uint16 GetRowC2Frequency() const { return m_RowC2Frequency; }
@@ -51,7 +51,7 @@ public:
 	static int GetTickRate(uint8 Tempo);
 
 private:
-	// Enters the order of the next order index. Returns false if the section ends
+	// Enter the next order, returns false at section end
 	bool EnterNextOrder();
 
 private:

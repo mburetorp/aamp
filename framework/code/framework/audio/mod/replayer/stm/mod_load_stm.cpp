@@ -45,7 +45,7 @@ static uint16 STM_Read16(const uint8* pData)
 
 // ----------------------------------------------------------------
 // Function:	STM_ReadName
-// Description:	Name ends at the first null
+// Description:	N/A
 // ----------------------------------------------------------------
 static FString STM_ReadName(const uint8* pName, const int MaxLength)
 {
@@ -61,16 +61,17 @@ static FString STM_ReadName(const uint8* pName, const int MaxLength)
 
 // ----------------------------------------------------------------
 // Function:	STM_ConvertTempo
-// Description:	Versions before 2.21 keep the tempo in decimal
+// Description:	N/A
 // ----------------------------------------------------------------
 static uint8 STM_ConvertTempo(const uint8 Tempo, const int Version)
 {
+	// Versions before 2.21 use decimal tempo
 	return Version < 221 ? uint8((Tempo / 10 << 4) + Tempo % 10) : Tempo;
 }
 
 // ----------------------------------------------------------------
 // Function:	STM_LoadPattern
-// Description:	Reads the packed cells of a pattern from the position and moves it past them
+// Description:	N/A
 // ----------------------------------------------------------------
 static void STM_LoadPattern(const uint8* pFile, const uint32 FileSize, uint32& rPos, const int Version, FModulePattern& rPattern, STM_PatternWarnings& rWarnings)
 {
@@ -128,7 +129,7 @@ static void STM_LoadPattern(const uint8* pFile, const uint32 FileSize, uint32& r
 		}
 		else if (Note != FModuleChannel_ST2::NOTE_NONE)
 		{
-			// Note without a period becomes the highest note, which has none either
+			// Missing periods select the highest note even if it lacks a period
 			const int Octave = Note >> 4;
 			if ((Note & 0xF) >= 12 || Octave * 12 >= F_MOD_MAX_NOTES)
 			{
@@ -224,7 +225,7 @@ bool FModuleSongLoader::LoadSTM(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 
 	FModuleSong_ST2& rSong = Create<FModuleSong_ST2>(rResult);
 
-	// Read orders up to 98 or 99. ST2 wraps the pattern number at 64
+	// Read orders until 98 or 99 and wrap pattern numbers at 64
 	int nOrders = 0;
 	int nPlayedPatterns = nPatterns;
 	{
@@ -245,7 +246,7 @@ bool FModuleSongLoader::LoadSTM(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 		}
 	}
 
-	// Load patterns. A pattern that the file does not have plays empty
+	// Load patterns and leave missing patterns empty
 	{
 		rSong.AllocatePatterns(nPlayedPatterns, nPatterns);
 
@@ -267,7 +268,7 @@ bool FModuleSongLoader::LoadSTM(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 			FLog::Warning("STM: %i notes above octave 4 read past the period table", Warnings.m_nHighNotes);
 	}
 
-	// Load samples. ST2 loads a sample only if it has a length and a volume
+	// Load samples only when length and volume are nonzero as in ST2
 	{
 		rSong.AllocateInstruments<FModuleInstrument>(FModuleSong_ST2::MAX_SAMPLES);
 

@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleChannel_UT
-// Description:	Ultra Tracker 1.6 channel on GUS
+// Description:	Ultra Tracker channel
 // ----------------------------------------------------------------
 class FModuleChannel_UT : public FModuleChannel
 {
@@ -71,7 +71,7 @@ public:
 	enum
 	{
 		WAVE_OFF						= 0,
-		WAVE_ENDED						= 1,		// Ran on the tick before, so the tick restores the voice
+		WAVE_ENDED						= 1,
 		WAVE_RUNNING					= 2,
 	};
 
@@ -81,9 +81,9 @@ public:
 
 	// Called every time a new pattern is played
 	virtual void ResetPattern(FModuleState*) override { }
-	// Runs tick 0 of a row
+	// Run tick 0 of a row
 	virtual void ProcessRow(FModuleState*, const FModuleNote&) override;
-	// Runs a tick after tick 0
+	// Run a tick after tick 0
 	virtual void ProcessEffects(FModuleState*) override;
 
 	// Compute final volume including the global volume (0 - 8192)
@@ -93,30 +93,30 @@ public:
 	// Returns true if the voice has a rate
 	virtual bool HasFinalPeriod() const override { return m_Rate > 0; }
 
-	// Starts, stops and updates the voice the way the GUS has it after the tick
+	// Update the GUS voice after the tick
 	void UpdateVoice();
 
 private:
-	// Runs a tick, where the row of the channel is read on the tick of the track delay
+	// Read the row on the tick selected by the track delay
 	void RunTick(int Tick);
-	// Reads the cell and fades the voice for a new note
+	// Read the cell and fade the voice for a new note
 	void ReadCell(const uint8* pCell);
-	// Runs the effects of the row
+	// Run the effects of the row
 	void RunRow(const uint8* pCell);
-	// Starts the voice of the row
+	// Start the voice of the row
 	void StartRowVoice(const uint8* pCell);
-	// Runs the slides of a tick after the row
+	// Run the slides of a tick after the row
 	void RunSlides(int Tick);
-	// Runs the effects of every tick
+	// Run the effects of every tick
 	void RunEveryTick(int Tick, const uint8* pCell);
 
-	// Runs an effect of 5 on the row
+	// Apply effect 5 on the row
 	void RunRowSpecial(uint8 Param);
-	// Runs an E command on the row
+	// Run an E command on the row
 	void RunRowExtended(uint8 Param, const uint8* pCell);
-	// Sets the position of the voice for a note with the loop and direction of effect 5
+	// Start the note with the selected loop and direction
 	void StartNote();
-	// Sets the voice position and loop of effect 5 on a note
+	// Apply effect 5 to loop mode and direction
 	void StartNoteSpecial(uint8 Param);
 
 	// Returns true if either column has the effect
@@ -125,24 +125,24 @@ private:
 	bool HasExtended(uint8 Command) const;
 	// Returns the period of a note of the sample, 0 past the table
 	uint16 GetNotePeriod(int Note) const;
-	// Sets the frequency from a period
+	// Set the frequency from a period
 	void SetPeriodFrequency(uint16 Period);
 
-	// Driver: Fades the voice down before a new note
+	// Fade the voice down before a new note
 	void FadeVoice();
-	// Driver: Stops the voice and sets the start, as a GUS address of the sample
+	// Stop the voice and set the sample start address on the GUS
 	void SetVoicePosition(int32 Start);
-	// Driver: Starts the voice with the control
+	// Start voice with control flags
 	void SetVoiceControl(uint8 Control);
-	// Driver: Sets the GUS volume of a volume
+	// Set GUS volume
 	void SetVoiceVolume(uint8 Volume);
-	// Driver: Sets the GUS frequency
+	// Set GUS frequency
 	void SendFrequency();
 
 	// Returns the variant of the sample the voice control plays
 	FModuleSong_UT::LSampleVariant GetVariant() const;
 
-	// Sets a vibrato or tremolo param, where a nibble of 0 keeps the last one
+	// Keep the previous vibrato or tremolo value for each zero nibble
 	static void SetWaveParam(uint8& rWave, uint8 Param);
 	// Returns true if a param of effect 5 has the nibble in either half
 	static bool HasSpecial(uint8 Param, uint8 Special) { return (Param & 0xF) == Special || Param >> 4 == Special; }
@@ -150,13 +150,12 @@ private:
 private:
 	using LSampleVariant = FModuleSong_UT::LSampleVariant;
 
-	FModuleSequencer_UT* m_pSequencer;				// Song flow
-
+	FModuleSequencer_UT* m_pSequencer;
 	int32 m_Frequency = 0;							// 57272720 / period + finetune Hz
 	uint32 m_Offset = 0;							// Start offset of 9xx and 99xx
 	uint32 m_Rate = 0;								// Rate GUS plays, 0 for none
-	int m_iPattern = 0;								// Pattern of the playing tick
-	int m_Row = 0;									// Row of the playing tick
+	int32 m_iPattern = 0;							// Pattern of the playing tick
+	int32 m_Row = 0;								// Row of the playing tick
 	uint16 m_Period = 0;
 	uint16 m_PortaTarget = 0;
 	uint16 m_Slide = 0;								// 1xx, 2xx, E1x and E2x * 16

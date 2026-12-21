@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleChannel_XT
-// Description:	X-Tracker 1.03 track on GUS
+// Description:	X-Tracker channel
 // ----------------------------------------------------------------
 class FModuleChannel_XT : public FModuleChannel
 {
@@ -118,45 +118,45 @@ public:
 
 	// Called every time a new pattern is played
 	virtual void ResetPattern(FModuleState*) override { }
-	// Reads the row of the track
+	// Read the track row
 	virtual void ProcessRow(FModuleState*, const FModuleNote&) override;
-	// Runs the effects on the ticks after the row
+	// Run effects after tick 0
 	virtual void ProcessEffects(FModuleState*) override;
 
 	// Compute final volume including the global volume (0 - 8192)
 	virtual void ComputeFinalVolume(int& rVolumeL, int& rVolumeR) const override;
 	// Compute frequency from current period
 	virtual int ComputeFinalFrequency() const override;
-	// Returns true so a frequency of 0 is sent too, which holds the voice where it is
+	// Allow zero frequency to hold the sample position
 	virtual bool HasFinalPeriod() const override { return true; }
 
-	// Sends the changes of the tick to the voice the way the GUS driver does
+	// Send tick changes to the GUS voice
 	void UpdateVoice();
 	// Returns the GUS voice of the track, -1 for none
 	int GetGusVoice() const { return m_iVoice; }
 
 private:
-	// Reads a cell and starts the cell effects
+	// Read a cell and start the cell effects
 	void ReadCell(const uint8* pCell);
-	// Starts an instrument effect
+	// Start an instrument effect
 	void StartInstrumentEffect(uint8 Effect, uint8 Data);
-	// Starts a note effect, where a changed effect restarts the wave of a vibrato
+	// Start a note effect and restart vibrato when the effect changes
 	void StartNoteEffect(uint8 Effect, uint8 Data, bool bChanged);
-	// Starts a volume effect, where a changed effect restarts the wave of a vibrato
+	// Start a volume effect and restart vibrato when the effect changes
 	void StartVolumeEffect(uint8 Effect, uint8 Data, bool bChanged);
-	// Runs the instrument effect of a tick
+	// Run the instrument effect of a tick
 	void RunInstrumentEffect();
-	// Runs the note effect of a tick, where the arpeggio counts down the ticks of the row
+	// Run the note effect for this tick
 	void RunNoteEffect(int TicksLeft);
-	// Runs the volume effect of a tick
+	// Run the volume effect of a tick
 	void RunVolumeEffect();
-	// Sets the pitch of a vibrato from the vibrato center, where a pitch below 0 is left as it is
+	// Apply vibrato around the center pitch unless the result is negative
 	void SetVibratoPitch(int Delta, bool bNegative);
-	// Sets the volume of a volume vibrato from the vibrato base, where a volume below 0 is left as it is
+	// Apply vibrato around the base volume unless the result is negative
 	void SetVibratoVolume(uint8 Delta, bool bNegative);
 	// Returns the GUS frequency control of the pitch of the sample
 	uint16 ComputeGusFrequency() const;
-	// Fades the GUS voice of the track out
+	// Fade out the GUS voice
 	void StopGusVoice();
 
 	// Returns the step a tick of the ticks after the row adds for a slide of Data / 1 row
@@ -169,7 +169,7 @@ private:
 	uint8 GetTremoloTicks(uint8 Nibble) const;
 
 private:
-	FModuleSequencer_XT* m_pSequencer;			// Song flow
+	FModuleSequencer_XT* m_pSequencer;
 
 	uint16 m_Pitch = 0;							// 1/16 semitones, 16 for C-0
 	uint16 m_InstrumentA = 0;					// Step of the effect, the offset or the volume before the instrument

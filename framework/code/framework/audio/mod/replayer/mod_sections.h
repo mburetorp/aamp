@@ -17,7 +17,7 @@ class FModuleState;
 
 // ----------------------------------------------------------------
 // Class:		FModuleSections
-// Description:	Sections are subsongs in a module
+// Description:	Also known as "subsong"
 // ----------------------------------------------------------------
 class FModuleSections
 {
@@ -45,7 +45,7 @@ public:
 
 	// Returns section and time of the playing order entry or -1 before the first row of any section played
 	int FindPlaying(const FModuleState& State, FDuration& rTime) const;
-	// Adds the rows played before a section to a loop detector
+	// Mark rows played before the section starts
 	void AddRowsPlayedBefore(int iSection, FModuleLoopDetector& rDetector) const;
 
 	// Returns the number of sections
@@ -62,7 +62,7 @@ public:
 	bool IsValidIndex(int iSection) const { return m_Sections.IsValidIndex(iSection); }
 
 private:
-	// Plays the song in NEVER loop mode to find the sections and row times
+	// Record song sections and row times with looping disabled
 	void Record(FModuleReplayer& rReplayer);
 	// Returns the section that plays at a time
 	int FindSection(uint32 Time) const;

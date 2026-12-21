@@ -139,7 +139,7 @@ static bool MTM_LoadSample(FReader& rStream, FModuleInstrument& rInstrument, FAr
 
 // ----------------------------------------------------------------
 // Function:	MTM_LoadSampleData
-// Description:	Loads the data of a sample and sets bTruncated if the end of the file cuts it off
+// Description:	Load sample data and flag truncated samples
 // ----------------------------------------------------------------
 static bool MTM_LoadSampleData(FReader& rStream, FModuleSample& rSample, const bool b16Bit, bool& bTruncated)
 {
@@ -365,7 +365,7 @@ bool FModuleSongLoader::LoadMTM(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 		pModuleInfo->m_Name.Replace('\0', ' ');
 		pModuleInfo->m_Name.Trim();
 
-		// Comment is in rows of 40 characters padded with nulls. A row can use all 40 characters
+		// Comment rows hold up to 40 characters with null padding on short rows
 		for (int i = (pModuleInfo->m_Comment.GetLength() - 1) / 40 * 40; i > 0; i -= 40)
 			pModuleInfo->m_Comment.InsertAt(i, '\n');
 

@@ -104,7 +104,6 @@ void FModuleSequencer_FT2::ProcessVirtualChannels()
 // ----------------------------------------------------------------
 void FModuleSequencer_FT2::SetGlobalVolume(int GlobalVolume)
 {
-	// FT2 sends the volume of every channel to the mixer on Gxx and Hxx, also when the global volume stays the same
 	m_pState->SetGlobalVolume(GlobalVolume);
 	m_pState->FlagGlobalMixerChange(F_MOD_MIXERCHANGE_VOLUME);
 	m_bGlobalVolumeChanged = true;
@@ -147,7 +146,6 @@ void FModuleSequencer_FT2::SetPatternRepeatPos(int Row)
 // ----------------------------------------------------------------
 void FModuleSequencer_FT2::ResetPatternDelayRow()
 {
-	// Break, jump or repeat on a pattern delay row happens after the first pass and the row it goes to is not read
 	if (ResetRow())
 		m_pState->StepRow();
 }

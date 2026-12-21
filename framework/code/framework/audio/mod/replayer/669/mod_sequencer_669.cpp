@@ -1,6 +1,8 @@
 // ----------------------------------------------------------------
 // File: mod_sequencer_669.cpp
 //
+// Emulates Composer 669 v1.3
+//
 // Copyright (C) Marcus Buretorp
 // ----------------------------------------------------------------
 
@@ -10,7 +12,7 @@
 
 constexpr int C669_TICK_US			= 700 * 46;												// Tick is 700 samples at 1000000 / 46 Hz
 constexpr int C669_TEMPO			= (2500000 * 256 + C669_TICK_US / 2) / C669_TICK_US;	// BPM of the tick in 1/256 steps
-constexpr int C669_TEMPO_0_TICKS	= 256;													// Tick counter is a byte, so a tempo of 0 counts 256 ticks
+constexpr int C669_TEMPO_0_TICKS	= 256;													// Tempo 0 lasts 256 ticks with an 8-bit counter
 
 // ----------------------------------------------------------------
 // Function:	FModuleSequencer_669
@@ -54,7 +56,7 @@ void FModuleSequencer_669::ResetPattern()
 
 // ----------------------------------------------------------------
 // Function:	DoSetTempo
-// Description:	Applies to the current row too
+// Description:	Set speed for this row
 // ----------------------------------------------------------------
 void FModuleSequencer_669::DoSetTempo(const uint8 Param)
 {

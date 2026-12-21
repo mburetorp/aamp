@@ -63,7 +63,7 @@ bool FModuleSequencer_UT::SetStartOrder(const int iOrder)
 
 // ----------------------------------------------------------------
 // Function:	ResetRow
-// Description:	Break ends the pattern after the row
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleSequencer_UT::ResetRow()
 {
@@ -77,7 +77,7 @@ bool FModuleSequencer_UT::ResetRow()
 
 // ----------------------------------------------------------------
 // Function:	SetNextOrder
-// Description:	Order list ends at the first order of FFh
+// Description:	N/A
 // ----------------------------------------------------------------
 bool FModuleSequencer_UT::SetNextOrder()
 {
@@ -116,7 +116,7 @@ void FModuleSequencer_UT::DoSetSpeed(const uint8 Param)
 
 // ----------------------------------------------------------------
 // Function:	DoPatternBreak
-// Description:	Break past the pattern goes to row 0, where Ultra Tracker plays a row of the memory after the pattern
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_UT::DoPatternBreak(const uint8 Param)
 {
@@ -140,10 +140,11 @@ void FModuleSequencer_UT::CheckSpeed()
 
 // ----------------------------------------------------------------
 // Function:	SetTimerTempo
-// Description:	Tempo has 8 fraction bits to match the tick length of the timer
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_UT::SetTimerTempo(const uint8 Bpm)
 {
+	// Use 8 fractional bits to match timer
 	const uint32 Tempo256 = UT_TIMER_TEMPO_256 / (UT_TIMER_DIVIDEND / Bpm + 1);
 	m_pState->SetTempo(int(Tempo256 >> 8), int(Tempo256 & 0xFF));
 }

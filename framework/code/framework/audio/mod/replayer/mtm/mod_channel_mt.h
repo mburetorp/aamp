@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleChannel_MT
-// Description:	MultiTracker 1.01b channel on GUS
+// Description:	MultiTracker channel
 // ----------------------------------------------------------------
 class FModuleChannel_MT : public FModuleChannel
 {
@@ -60,9 +60,9 @@ public:
 
 	// Called every time a new pattern is played
 	virtual void ResetPattern(FModuleState*) override { }
-	// Runs the last tick of the previous row and reads the event of the channel on a row
+	// Finish the previous row before reading the new event
 	virtual void ProcessRow(FModuleState*, const FModuleNote&) override;
-	// Runs the effect on the ticks after the row
+	// Run the effect after tick 0
 	virtual void ProcessEffects(FModuleState*) override;
 
 	// Compute final volume including the global volume (0 - 8192)
@@ -76,32 +76,32 @@ public:
 	static uint32 GetNoteFrequency(int Note, sint8 FineTune);
 
 private:
-	// Runs the tick routine with a tick counter and then the GUS driver
+	// Process one tick and update the GUS voice
 	void ProcessTick(int TickCounter);
-	// Reads the event of the row the way the row routine does
+	// Read the row event
 	void ProcessRowEvent(const FModuleNote& Note);
-	// Runs the effect of the row on a tick
+	// Run the effect of the row on a tick
 	void ProcessTickEffect(int TickCounter);
-	// Starts the voice the way the GUS driver does after the row routine
+	// Start the GUS voice after processing the row
 	void StartRowVoice();
-	// Starts the voice when the driver has no start flag, at a byte offset
+	// Start the voice at the given byte offset
 	void StartVoice(uint32 Offset);
-	// Sets the rate and volume of the mixer from the channel
+	// Set mixer rate and volume from the channel
 	void SendMixer();
 
-	// Slides the frequency by a slide of the pseudo period, which can stop at frequency 0
+	// Slide pitch by the given period change
 	void SlideFrequency(sint32 Slide);
-	// Slides to the tone portamento target, with bReachTarget jumping there when one step passes it
+	// Slide towards the target note
 	void DoTonePorta(bool bReachTarget);
-	// Sets the frequency around the base frequency
+	// Set the frequency around the base frequency
 	void DoVibrato();
-	// Sets the volume around the volume of the row
+	// Vary volume around the row volume
 	void DoTremolo();
-	// Slides the volume up by the high nibble or down by the param
+	// Slide volume up or down by the effect parameter
 	void DoVolumeSlide();
 
 private:
-	FModuleSequencer_MT* m_pSequencer;		// Song flow
+	FModuleSequencer_MT* m_pSequencer;
 
 	uint32 m_Frequency = 0;					// Frequency in units of about 0.3 Hz on GUS
 	uint32 m_BaseFrequency = 0;				// Frequency vibrato plays around

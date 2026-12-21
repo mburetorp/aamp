@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleSequencer_PT
-// Description:	Pro Tracker song flow
+// Description:	Protracker sequencer
 // ----------------------------------------------------------------
 class FModuleSequencer_PT : public FModuleSequencer
 {
@@ -19,9 +19,9 @@ public:
 	FModuleSequencer_PT(const FModuleSong* pSong, FModuleState* pState);
 	~FModuleSequencer_PT() = default;
 
-	// Creates a Pro Tracker channel
+	// Create a Protracker channel
 	virtual FModuleChannel* CreateChannel() override;
-	// Applies the break or jump of the previous row on tick 0, where a pattern loop on the row wins
+	// Apply pending breaks or jumps unless a pattern loop takes priority
 	virtual bool ResetRow() override;
 
 	// Jump to an order after the current row
@@ -38,8 +38,8 @@ public:
 
 private:
 	const FModuleSong_PT* m_pSong;
-	int m_PatternBreakRow = 0;			// Row the next order starts at after a break or jump on the current row
-	int m_PatternBreakOrder = -1;		// Order a jump on the current row goes to, -1 for the next order
-	int m_PatternRepeatPos = -1;		// Row a pattern loop on the current row jumps back to, -1 for none
+	int32 m_PatternBreakRow = 0;		// Row the next order starts at after a break or jump on the current row
+	int32 m_PatternBreakOrder = -1;		// Order a jump on the current row goes to, -1 for the next order
+	int32 m_PatternRepeatPos = -1;		// Row a pattern loop on the current row jumps back to, -1 for none
 	bool m_bPatternBreak = false;		// Used both for break and jump
 };

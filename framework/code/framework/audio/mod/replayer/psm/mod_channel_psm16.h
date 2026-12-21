@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleChannel_PSM16
-// Description:	Epic MegaGames MASI PSM16 channel following LPR v3.03b
+// Description:	MASI LPR channel
 // ----------------------------------------------------------------
 class FModuleChannel_PSM16 : public FModuleChannel
 {
@@ -64,9 +64,9 @@ public:
 
 	// Called every time a new pattern is played
 	virtual void ResetPattern(FModuleState*) override { }
-	// Reads the event of the channel on a row
+	// Read the row event
 	virtual void ProcessRow(FModuleState*, const FModuleNote&) override;
-	// Runs the effect on the ticks after the row and on repeated rows
+	// Run the effect after tick 0 and on repeated rows
 	virtual void ProcessEffects(FModuleState*) override;
 
 	// Compute final volume including the global volume (0 - 8192)
@@ -76,10 +76,10 @@ public:
 	// Returns true if the voice has a rate
 	virtual bool HasFinalPeriod() const override { return m_MixRate > 0; }
 
-	// Sets the pan (0 - 15) the next start sends
+	// Set pan for the next start (0 - 15)
 	void SetStartPanning(uint8 Panning) { m_Panning = Panning; }
 
-	// Returns the period of a position in the LPR table, which runs on into the next finetune and is 0 past the table
+	// Returns the period at the given index or 0 outside the table
 	static uint16 GetTablePeriod(int Position);
 
 private:
@@ -88,54 +88,53 @@ private:
 	// Returns the period of a note with the finetune of the channel
 	uint16 GetNotePeriod(uint8 Note) const { return GetTablePeriod((m_Finetune & 0xF) * PERIOD_TABLE_NOTES + Note - 1); }
 
-	// Loads the sample header of the instrument
+	// Load the instrument sample header
 	void LoadInstrument();
-	// Sets the target of a tone portamento to the note
+	// Set the note as the portamento target
 	void SetTonePortaTarget();
 
-	// Driver: Sets the voice volume
+	// Set voice volume
 	void SendVolume(uint8 Volume);
-	// Driver: Sets the voice rate from a period, 0 leaves it
+	// Set voice rate for nonzero periods
 	void SendPeriod(uint16 Period);
-	// Driver: Starts the sample at the position, or stops the voice of a channel that has had no instrument
+	// Start the sample or stop the voice if no sample can play
 	void StartVoice();
-	// Driver: Moves the voice to the position and plays it
+	// Play the voice from the new position
 	void RestartVoice();
 
-	// Runs the effect on tick 0
+	// Run the effect on tick 0
 	void ProcessTickZeroEffect();
-	// Runs the effect on the other ticks
+	// Run the effect on the other ticks
 	void ProcessTickEffect();
 
-	// Slides the volume up by the param
+	// Slide the volume up by the param
 	void DoVolumeUp();
-	// Slides the volume down by the param
+	// Slide the volume down by the param
 	void DoVolumeDown();
-	// Slides the period down
+	// Slide the period down
 	void DoPortaUp();
-	// Slides the period up
+	// Slide the period up
 	void DoPortaDown();
-	// Slides the period to the target, rounded to semitones with glissando
+	// Slide to the target in semitone steps when glissando is on
 	void DoTonePorta();
-	// Adds the vibrato to the sent period
+	// Apply vibrato to the output period
 	void DoVibrato();
-	// Adds the tremolo to the sent volume
+	// Apply tremolo to the output volume
 	void DoTremolo();
-	// Restarts the voice every param ticks
+	// Restart the voice every param ticks
 	void DoRetrig();
-	// Cuts the volume on the param tick
+	// Cut the volume on the param tick
 	void DoNoteCut();
-	// Starts the note on the param tick
+	// Start the note on the param tick
 	void DoNoteDelay();
-	// Restarts the voice and adds the offset to the position of the next start
+	// Restart the voice and advance the next start position
 	void DoSampleOffset();
-	// Sends the period of the note raised by the param nibbles
+	// Cycle through the three arpeggio pitches
 	void DoArpeggio();
 
 private:
-	FModuleSequencer_PSM16* m_pSequencer;	// Song flow
-	int m_Tick = 0;							// Tick of the row
-
+	FModuleSequencer_PSM16* m_pSequencer;
+	int32 m_Tick = 0;						// Tick of the row
 	uint32 m_Position = 0;					// Sample position of the next start
 	uint32 m_Offset = 0;					// Sample offset of the row
 	uint32 m_MixRate = 0;					// Driver rate

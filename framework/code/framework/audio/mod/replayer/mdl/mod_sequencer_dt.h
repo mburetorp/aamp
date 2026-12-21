@@ -13,7 +13,7 @@ class FModuleChannel_DT;
 
 // ----------------------------------------------------------------
 // Class:		FModuleSequencer_DT
-// Description:	Following the replayer of Digitrakker 3.2
+// Description:	Digitrakker sequencer
 // ----------------------------------------------------------------
 class FModuleSequencer_DT : public FModuleSequencer
 {
@@ -21,43 +21,43 @@ public:
 	FModuleSequencer_DT(const FModuleSong* pSong, FModuleState* pState);
 	~FModuleSequencer_DT() = default;
 
-	// Creates a Digitrakker channel
+	// Create a Digitrakker channel
 	virtual FModuleChannel* CreateChannel() override;
-	// Keeps the channels for the GUS driver
+	// Collect one virtual channel per song channel in index order
 	virtual void CollectVirtualChannels(const FArray<FModuleChannel*>& Channels, FArray<FModuleVirtualChannel*>& rVirtualChannels) override;
 
-	// Starts the song with the header values and no jump
+	// Set starting order to iOrder
 	virtual bool SetStartOrder(int iOrder) override;
-	// Moves on from the row that played
+	// Advance past the current row
 	virtual bool ResetRow() override;
-	// Counts down a pattern delay and flags the repeated row
+	// Count down the delay and mark repeated rows
 	virtual bool StepPatternDelay() override;
-	// Moves to the next order
+	// Move to the next order
 	virtual bool SetNextOrder() override;
-	// Updates the envelopes and runs the GUS driver of every channel
+	// Update envelopes and GUS voices for all channels
 	virtual void ProcessVirtualChannels() override;
 
-	// Effect: Sets the speed
+	// Set speed
 	void DoSetSpeed(uint8 Speed);
-	// Effect: Sets the BPM, below 3 it stops the song
+	// Set BPM and stop the song below 3 BPM
 	void DoSetTempo(uint8 Tempo);
-	// Effect: Jumps to an order after the row
+	// Jump to an order after the row
 	void DoPositionJump(uint8 iOrder);
-	// Effect: Breaks to a row given in decimal of the next order after the row
+	// Break to a decimal row in the next order
 	void DoPatternBreak(uint8 Param);
-	// Effect: Goes back to the row after a loop row
+	// Jump back to the loop start
 	void DoPatternLoop(uint16 LoopRow);
-	// Effect: Repeats the row a number of times
+	// Repeat the current row
 	void DoPatternDelay(uint8 nRows) { m_PatternDelay = nRows; }
-	// Effect: Sets the main volume, 1 - 255
+	// Set the main volume, 1 - 255
 	void SetMainVolume(uint8 Volume) { m_MainVolume = Volume; }
-	// Effect: Sets the vibrato wave of every channel
+	// Set the vibrato wave of every channel
 	void SetVibratoWave(uint8 Wave) { m_VibratoWave = Wave; }
-	// Effect: Sets the tremolo wave of every channel
+	// Set the tremolo wave of every channel
 	void SetTremoloWave(uint8 Wave) { m_TremoloWave = Wave; }
-	// Effect: Sets the pan of a channel (0 - 127), keeping whether the channel is off
+	// Set channel pan (0 - 127) without changing the mute state
 	void SetPan(int iChannel, uint8 Pan) { m_aPans[iChannel] = uint8((m_aPans[iChannel] & FModuleSong_DT::PAN_OFF) | (Pan & 0x7F)); }
-	// Sets the pan of a channel to the pan of an instrument
+	// Set channel pan from the instrument
 	void SetInstrumentPan(int iChannel, uint8 Pan) { m_aPans[iChannel] = uint8((m_aPans[iChannel] & FModuleSong_DT::PAN_OFF) | Pan); }
 
 	// Returns true if a row repeats for a pattern delay
@@ -78,16 +78,16 @@ public:
 	const FModuleSong_DT* GetSong() const { return m_pSong; }
 
 private:
-	// Sets the tempo of the timer for a BPM
+	// Set timer tempo from BPM
 	void SetTimerTempo(uint8 Tempo);
-	// Sets the speed of the state, 0 while the song is stopped
+	// Set playback speed or 0 when stopped
 	void ApplySpeed();
 
 private:
 	const FModuleSong_DT* m_pSong;
 	FArray<FModuleChannel_DT*> m_Channels;			// Channels in the order the driver runs them
-	int m_RowVariable = 0;							// Row the next row moves on from
-	int m_iDigitrakkerOrder = 0;					// Order Digitrakker is at, the one before the target after a jump
+	int32 m_RowVariable = 0;						// Row the next row moves on from
+	int32 m_iDigitrakkerOrder = 0;					// Order Digitrakker is at, the one before the target after a jump
 	uint8 m_BreakRow = 0;							// Row of the next order
 	uint8 m_Speed = 6;								// Speed byte, where 0 plays 256 ticks
 	uint8 m_MainVolume = 255;

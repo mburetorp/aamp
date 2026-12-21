@@ -30,9 +30,9 @@ constexpr uint16 ULT_DEFAULT_C2_FREQUENCY	= 8363;
 constexpr uint8 ULT_REPEAT					= 0xFC;
 constexpr uint8 ULT_END_OF_ORDERS			= 0xFF;
 constexpr uint8 ULT_DEFAULT_PAN				= 7;
-constexpr float64 ULT_PERIOD_SCALE			= 57272720.0;	// Period is this / the frequency, which starts at the C2 frequency / 4
+constexpr float64 ULT_PERIOD_SCALE			= 57272720.0;	// Divide by frequency to get period, starting at C2 / 4
 constexpr float64 ULT_SEMITONE_FACTOR		= 10595.0;		// Frequency grows by this / 10000 a note
-constexpr float64 ULT_SEMITONE_ADD			= 5000.0;		// Frequency also grows by this / 10000 a note, which is 0.5
+constexpr float64 ULT_SEMITONE_ADD			= 5000.0;		// Add 0.5 to frequency per semitone
 constexpr float64 ULT_SEMITONE_DIVISOR		= 10000.0;		// Divides the frequency after the factor and the add
 
 // Offsets in a sample header after the names
@@ -113,13 +113,14 @@ static FString ULT_ReadName(const ULT_File& File, const uint32 Pos, const int Ma
 
 // ----------------------------------------------------------------
 // Function:	ULT_ComputePeriods
-// Description:	Ultra Tracker computes the table in floats and truncates each period to 16 bits
+// Description:	N/A
 // ----------------------------------------------------------------
 static void ULT_ComputePeriods(const uint16 C2Frequency, uint16 aPeriods[FModuleSong_UT::NOTES])
 {
 	float64 Frequency = float64(C2Frequency >> 2);
 	for (int i = 0; i < FModuleSong_UT::NOTES; i++)
 	{
+		// Truncate floating-point periods to 16 bits
 		aPeriods[i] = Frequency != 0.0 ? uint16(sint64(ULT_PERIOD_SCALE / Frequency)) : 0;
 		Frequency = (Frequency * ULT_SEMITONE_FACTOR + ULT_SEMITONE_ADD) / ULT_SEMITONE_DIVISOR;
 	}
@@ -127,12 +128,13 @@ static void ULT_ComputePeriods(const uint16 C2Frequency, uint16 aPeriods[FModule
 
 // ----------------------------------------------------------------
 // Function:	ULT_ConvertEvent
-// Description:	V001 has logarithmic volumes and V001 and V002 an effect 0 without a param
+// Description:	N/A
 // ----------------------------------------------------------------
 static void ULT_ConvertEvent(const int Version, uint8 aEvent[FModuleSong_UT::CELL_SIZE])
 {
 	const uint8 Effects = aEvent[FModuleSong_UT::CELL_EFFECTS];
 
+	// V001 stores logarithmic volumes
 	if (Version == 1)
 	{
 		if (Effects >> 4 == FModuleChannel_UT::EFFECT_VOLUME)
@@ -141,6 +143,7 @@ static void ULT_ConvertEvent(const int Version, uint8 aEvent[FModuleSong_UT::CEL
 			aEvent[FModuleSong_UT::CELL_PARAM2] = ULT_LOG_VOLUMES[aEvent[FModuleSong_UT::CELL_PARAM2]];
 	}
 
+	// Effect 0 has no parameter before V003
 	if (Version < 3)
 	{
 		if (Effects >> 4 == 0)
@@ -161,7 +164,7 @@ static bool ULT_IsOldSlide(const uint8 Effect)
 
 // ----------------------------------------------------------------
 // Function:	ULT_ClearOldSlides
-// Description:	Before V004 1xx, 2xx and Axx with a param of 0 did nothing, where they now take the last param
+// Description:	Clear empty slide commands in modules before V004
 // ----------------------------------------------------------------
 static void ULT_ClearOldSlides(uint8* pCells)
 {
@@ -177,7 +180,7 @@ static void ULT_ClearOldSlides(uint8* pCells)
 
 // ----------------------------------------------------------------
 // Function:	ULT_ReadTrack
-// Description:	Reads 64 rows of a channel, where FCh repeats an event. Returns the position after the track
+// Description:	Read 64 rows with FCh repeats, returns the next file position
 // ----------------------------------------------------------------
 static uint32 ULT_ReadTrack(const ULT_File& File, uint32 Pos, const int Version, uint8* pCells, int& rnLongTracks)
 {
@@ -226,7 +229,7 @@ static uint32 ULT_ReadTrack(const ULT_File& File, uint32 Pos, const int Version,
 
 // ----------------------------------------------------------------
 // Function:	ULT_MakeNote
-// Description:	Shows the first effect or else the second
+// Description:	Prefer the first effect for display
 // ----------------------------------------------------------------
 static FModuleNote ULT_MakeNote(const uint8* pCell, const int Index)
 {
@@ -256,7 +259,7 @@ static FModuleNote ULT_MakeNote(const uint8* pCell, const int Index)
 
 // ----------------------------------------------------------------
 // Function:	ULT_SetSampleData
-// Description:	Reversed sample has the data from the end
+// Description:	N/A
 // ----------------------------------------------------------------
 static void ULT_SetSampleData(FModuleSample& rSample, const FArray<uint8>& Bytes, const bool b16Bit, const bool bReverse)
 {
@@ -287,7 +290,7 @@ static void ULT_SetSampleData(FModuleSample& rSample, const FArray<uint8>& Bytes
 
 // ----------------------------------------------------------------
 // Function:	ULT_SetSample
-// Description:	Sets a variant of a sample, where the loop end is limited to the end of the sample
+// Description:	N/A
 // ----------------------------------------------------------------
 static void ULT_SetSample(FModuleSample& rSample, const FModuleSong_UT::LSampleHeader& Header, const FArray<uint8>& Bytes, const FModuleSong_UT::LSampleVariant Variant)
 {
@@ -312,6 +315,7 @@ static void ULT_SetSample(FModuleSample& rSample, const FModuleSong_UT::LSampleH
 	// Loop of a 16-bit sample is in bytes
 	const uint32 Shift = Header.Is16Bit() ? 1 : 0;
 	const int LoopStart = int(FMin(Header.m_LoopStart >> Shift, uint32(Length)));
+	// Limit the loop end to the sample length
 	const int LoopEnd = int(FMin(Header.m_LoopEnd >> Shift, uint32(Length)));
 	if (!bLoop || LoopEnd <= LoopStart)
 		return;
@@ -388,7 +392,7 @@ bool FModuleSongLoader::LoadULT(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 			rSong.m_aPans[i] = File.Read8(Pos++) & 0xF;
 	}
 
-	// Tracks are stored by channel, each with the patterns. An order past the patterns plays an empty one
+	// Tracks group patterns by channel and missing patterns play empty
 	FArray<uint8> Cells;
 	Cells.SetNum(nPatterns * nChannels * FModuleSong_UT::ROWS * FModuleSong_UT::CELL_SIZE);
 	Cells.SetMemoryZero();
@@ -457,7 +461,7 @@ bool FModuleSongLoader::LoadULT(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 		ULT_ComputePeriods(C2Frequency, rHeader.m_aPeriods);
 	}
 
-	// Sample data follows in sample order, with the variants of effect 5 as further samples of the instrument
+	// Store samples in order with effect 5 variants as extra instrument samples
 	const int nVariants = bSampleVariants ? FModuleSong_UT::NUM_SAMPLE_VARIANTS : 1;
 	rSong.AllocateInstruments<FModuleInstrument>(nSamples);
 

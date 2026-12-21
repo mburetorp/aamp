@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleChannel_PT
-// Description:	.mod emulation mostly following Protracker
+// Description:	Protracker channel
 // ----------------------------------------------------------------
 class FModuleChannel_PT : public FModuleChannel
 {
@@ -74,13 +74,13 @@ public:
 
 	// Called every time a new pattern is played
 	virtual void ResetPattern(FModuleState*) override {}
-	// Returns the pattern loop start row and count, 0 when no loop runs. A count of 0 is the last pass
+	// Returns the encoded loop state or 0 outside a loop
 	virtual uint32 GetPatternLoopState() const override { return m_PatternRepeatCount >= 0 ? uint32(m_PatternRepeatStart) << 16 | uint32(m_PatternRepeatCount + 1) : 0; }
-	// Starts the voice at the sample start moved by 9xx
+	// Start the voice at the 9xx sample offset
 	virtual void RetrigVoice() override;
-	// Reads the event of the channel on a row
+	// Read the row event
 	virtual void ProcessRow(FModuleState* pState, const FModuleNote& Note) override;
-	// Runs the effects on the ticks after the row is read and on tick 0 of a pattern delay repeat
+	// Run effects after tick 0 and on every tick of a repeated row
 	virtual void ProcessEffects(FModuleState* pState) override;
 
 	// Compute final volume from the volume, tremolo and panning
@@ -89,67 +89,67 @@ public:
 	virtual int ComputeFinalFrequency() const override;
 
 private:
-	// Sets the sample of the instrument
+	// Set the sample of the instrument
 	void HandleNewInstrument();
-	// Triggers a note and returns the note period
+	// Trigger a note and return the note period
 	int HandleNewNote();
-	// Runs the effects on tick 0
+	// Run the effects on tick 0
 	void InitEffects(FModuleState* pState, int NotePeriod);
 
 	// Returns the period with all modifiers applied
 	int ComputeFinalPeriod() const;
 	// Returns the period of a note at a finetune
 	int ComputeNotePeriod(int Note, int FineTune) const;
-	// Period of the note a number of notes above the current period
+	// Returns the period for the transposed note
 	int ComputeArpeggioPeriod(int nNotes) const;
 
-	// Resets the volume to the sample
+	// Restore sample volume
 	void ResetInstrument();
-	// Raises the period, which lowers the pitch
+	// Raise the period to lower pitch
 	void RaisePeriod(int Delta);
-	// Lowers the period, which raises the pitch
+	// Lower the period to raise pitch
 	void LowerPeriod(int Delta);
 
-	// Slides the volume
+	// Slide the volume
 	void DoVolumeSlide(int UpSpeed, int DownSpeed);
-	// Slides the pitch up
+	// Slide the pitch up
 	void DoPortaUp(int Speed);
-	// Slides the pitch down
+	// Slide the pitch down
 	void DoPortaDown(int Speed);
-	// Stores the tone portamento target and speed
+	// Store the tone portamento target and speed
 	void InitTonePorta(int NotePeriod, uint8 Speed);
-	// Slides the period to the target
+	// Slide the period to the target
 	void UpdateTonePorta();
-	// Triggers the note again on every interval
+	// Trigger the note again on every interval
 	void DoRetrig(int Interval, int Tick);
-	// Sets the volume to 0 on the delay tick
+	// Set volume to 0 on the delay tick
 	void DoNoteCut(int Delay, int CurrentTick);
-	// Triggers the delayed note on the delay tick
+	// Trigger the delayed note on the delay tick
 	void DoNoteDelay(FModuleState* pState, int Delay);
-	// Plays the note and the two notes of the parameter in turn
+	// Cycle through the base note and two arpeggio notes
 	void DoArpeggio(int Tick);
-	// Stores the vibrato speed and depth
+	// Store the vibrato speed and depth
 	void InitVibrato(uint8 Speed, uint8 Depth);
-	// Moves the period by the vibrato wave
+	// Apply vibrato to the period
 	void UpdateVibrato();
-	// Stores the tremolo speed and depth
+	// Store the tremolo speed and depth
 	void InitTremolo(uint8 Speed, uint8 Depth);
-	// Moves the volume by the tremolo wave
+	// Apply tremolo to the volume
 	void UpdateTremolo();
-	// Starts the note at the offset
+	// Start the note at the offset
 	void DoSampleOffset(int SampleOffset);
-	// PT adds the offset to the sample start on every 9xx row
+	// Add the offset to the sample start on every 9xx row
 	void DoProtrackerSampleOffset(int SampleOffset);
 	// Move the sample start by the offset if it stays before loop end or data length
 	bool AddSampleOffset();
-	// Sets the loop start or jumps back to it
+	// Set the loop start or jump back to it
 	void DoPatternRepeat(FModuleState* pState, int Count);
 
 	// Returns true if the row has a tone portamento
 	bool IsTonePortamento() const;
 	// Returns true if the row has an EDx with a delay
 	bool IsNoteDelay() const;
-	// PT only sets the period on tick 0 for a note or an effect other than 9, B, C, D, E and F
+	// Returns true if PT keeps the previous period on tick 0
 	bool IsPeriodKept() const;
 	// Returns true if a FLAG_* flag is set
 	bool HasSongFlag(int Flag) const { return GetSong()->HasFlag(Flag); }
@@ -159,7 +159,7 @@ private:
 	const FModuleSong_PT* GetSong() const { return m_pSequencer->GetSong(); }
 
 private:
-	FModuleSequencer_PT* m_pSequencer;					// Song flow shared by all channels
+	FModuleSequencer_PT* m_pSequencer;
 	int32 m_SampleOffset = 0;
 	int32 m_SampleStart = 0;							// Sample start moved by 9xx with FLAG_PT_SAMPLE_OFFSET
 	int32 m_PatternRepeatStart = 0;

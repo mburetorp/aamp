@@ -33,7 +33,7 @@ enum class FModuleTracker
 };
 
 // ----------------------------------------------------------------
-// Class:		FModuleInfo
+// Struct:		FModuleInfo
 // Description:	Optional module information
 // ----------------------------------------------------------------
 struct FModuleInfo
@@ -47,19 +47,19 @@ struct FModuleInfo
 };
 
 // ----------------------------------------------------------------
-// Class:		FModulePreferences
+// Struct:		FModulePreferences
 // Description:	N/A
 // ----------------------------------------------------------------
 struct FModulePreferences
 {
-	bool m_bNTSC = false;				// MOD only: Use NTSC clock rate as opposed to PAL
 	int m_StereoSeparation = 50;		// MOD only: 0 - 100
+	bool m_bNTSC = false;				// MOD only: Use NTSC clock rate as opposed to PAL
 	bool m_bConvertS3MToIT = false;		// S3M only: Play a module saved by Impulse Tracker with the IT replayer
 };
 
 // ----------------------------------------------------------------
 // Class:		FModuleSong
-// Description:	Mod container object and base class of the tracker songs, which the replayers cast to
+// Description:	Base class for a tracker song
 // ----------------------------------------------------------------
 class FModuleSong : public FClass
 {
@@ -128,7 +128,7 @@ public:
 	// Returns true if the specified instrument and sample index is valid
 	bool IsValidInstrumentSample(int iInstrument, int iSample) const;
 
-	// Loads any supported module or returns nullptr
+	// Load any supported module or return nullptr
 	static FUniquePtr<FModuleSong> Load(FReader&, const FModulePreferences&, FModuleInfo * = nullptr);
 
 protected:

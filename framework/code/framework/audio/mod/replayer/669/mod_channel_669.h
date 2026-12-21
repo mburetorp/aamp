@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleChannel_669
-// Description:	Composer 669 v1.3 channel
+// Description:	Composer 669 channel
 // ----------------------------------------------------------------
 class FModuleChannel_669 : public FModuleChannel
 {
@@ -36,9 +36,9 @@ public:
 
 	// Called every time a new pattern is played
 	virtual void ResetPattern(FModuleState*) override { }
-	// Reads the event of the channel on a row and runs the tick
+	// Read the row and run tick 0
 	virtual void ProcessRow(FModuleState*, const FModuleNote&) override;
-	// Runs the tick
+	// Run tick
 	virtual void ProcessEffects(FModuleState*) override;
 
 	// Compute final volume including the global volume (0 - 8192)
@@ -49,19 +49,19 @@ public:
 	virtual bool HasFinalPeriod() const override { return m_Rate > 0; }
 
 private:
-	// Reads the note of the row, which clears the slides
+	// Read the row note and clear slides
 	void ProcessNote(const FModuleNote& Note);
-	// Runs the command of the row
+	// Run the row command
 	void ProcessCommand(const FModuleNote& Note);
-	// Runs the slides, on every tick including the row tick
+	// Run slides on every tick including tick 0
 	void ProcessTick();
-	// Plays a sample from the start, or nothing for a sample without data
+	// Play from the start if the sample has data
 	void StartSample(int iInstrument);
-	// Sets the rate and volume of the mixer from the channel
+	// Set mixer rate and volume from the channel
 	void SendMixer();
 
 private:
-	FModuleSequencer_669* m_pSequencer;		// Song flow
+	FModuleSequencer_669* m_pSequencer;
 
 	int32 m_Rate = 0;						// Rate the Sound Blaster plays, 0 for none
 	uint16 m_Frequency = 0;					// Frequency - 200h, wraps in 16 bits

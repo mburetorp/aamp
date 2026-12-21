@@ -92,10 +92,11 @@ uint32 FModuleSequencer_Poly::GetPatternLoopState() const
 
 // ----------------------------------------------------------------
 // Function:	DoSetSpeed
-// Description:	F00 does nothing
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_Poly::DoSetSpeed(const uint8 Param)
 {
+	// F00 does nothing
 	if (Param > PTM_MAX_SPEED)
 		m_pState->SetTempo(Param);
 	else if (Param > 0)
@@ -104,17 +105,18 @@ void FModuleSequencer_Poly::DoSetSpeed(const uint8 Param)
 
 // ----------------------------------------------------------------
 // Function:	DoPositionJump
-// Description:	Order past the low byte of the order count is ignored
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_Poly::DoPositionJump(const uint8 iOrder)
 {
+	// Only the low byte of the order count matters
 	if (iOrder < (GetSong()->GetNumOrders() & 0xFF))
 		SetJump(iOrder, 0, false);
 }
 
 // ----------------------------------------------------------------
 // Function:	DoPatternBreak
-// Description:	Ignored on the last row
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_Poly::DoPatternBreak(const uint8 Row, const int PlayingRow)
 {
@@ -127,7 +129,7 @@ void FModuleSequencer_Poly::DoPatternBreak(const uint8 Row, const int PlayingRow
 
 // ----------------------------------------------------------------
 // Function:	DoPatternLoop
-// Description:	One loop for the whole song. On the last row it jumps into the next order
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleSequencer_Poly::DoPatternLoop(const uint8 Count, const int PlayingRow)
 {
@@ -151,6 +153,7 @@ void FModuleSequencer_Poly::DoPatternLoop(const uint8 Count, const int PlayingRo
 		m_bLoop = true;
 	}
 
+	// Loops on the last row jump into the next order
 	SetJump(GetPlayingOrder(PlayingRow), m_LoopRow, true);
 }
 

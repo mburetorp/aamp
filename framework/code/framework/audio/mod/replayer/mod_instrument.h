@@ -62,7 +62,7 @@ struct FModuleSample
 
 // ----------------------------------------------------------------
 // Class:		FModuleInstrument
-// Description:	Instrument of every tracker, which a tracker with separate instrument data subclasses
+// Description:	N/A
 // ----------------------------------------------------------------
 class FModuleInstrument
 {

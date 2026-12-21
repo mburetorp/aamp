@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleVirtualChannel
-// Description:	MOD replayer voice that is emitted to the mixer, driven by a pattern channel
+// Description:	Voice controlled by a tracker channel
 // ----------------------------------------------------------------
 class FModuleVirtualChannel
 {
@@ -30,7 +30,7 @@ public:
 	// Set the pattern channel that owns the virtual channel
 	void SetChannel(int iChannel);
 
-	// Restart voice at m_TrigPosition
+	// Restart the voice at the configured sample offset
 	virtual void RetrigVoice();
 	// Stop voice
 	void StopVoice();

@@ -7,9 +7,9 @@
 #include <framework/audio/mod/replayer/mod_util.h>
 #include "mod_channel_st2.h"
 
-// Periods of octave 0, the higher octaves halve them. The last 4 are not notes
+// Octave 0 periods and the last 4 entries are not notes
 constexpr uint16 ST2_PERIOD_TABLE[16] = { 17080, 16012, 15184, 14236, 13664, 12808, 12008, 11388, 10676, 10248, 9608, 9108, 0, 0, 0, 0 };
-// Octaves 0 - 4 of 16 positions, which ST2 builds from the periods of octave 0
+// ST2 builds octaves 0 - 4 from 16 octave 0 periods
 constexpr int ST2_PERIOD_TABLE_SIZE = 80;
 // ST2 is using the Protracker vibrato table
 constexpr int ST2_VIBRATO_TABLE_SIZE = F_ARRAY_LENGTH(FModuleUtil::MOD_VIBRATO_SINE_TABLE);
@@ -68,10 +68,11 @@ void FModuleChannel_ST2::ProcessEffects(FModuleState*)
 
 // ----------------------------------------------------------------
 // Function:	ComputeFinalVolume
-// Description:	Volume above 64 or a rate of 0 plays nothing
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_ST2::ComputeFinalVolume(int& rVolumeL, int& rVolumeR) const
 {
+	// Volume above 64 or rate 0 mutes the voice
 	const int Volume = m_Rate > 0 && m_MixVolume <= MAX_VOLUME ? m_MixVolume : 0;
 
 	rVolumeL = Volume << 6;
@@ -97,7 +98,7 @@ uint16 FModuleChannel_ST2::GetTablePeriod(const int Position)
 
 // ----------------------------------------------------------------
 // Function:	StepPosition
-// Description:	Without a loop the position stops at the end
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_ST2::StepPosition()
 {
@@ -122,7 +123,7 @@ void FModuleChannel_ST2::StepPosition()
 
 // ----------------------------------------------------------------
 // Function:	TriggerNote
-// Description:	Tone portamento only sets the target, without the C2 rate
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_ST2::TriggerNote()
 {
@@ -133,6 +134,7 @@ void FModuleChannel_ST2::TriggerNote()
 		SendVolume();
 	}
 
+	// Portamento ignores C2 rate for the target
 	if (m_Effect == EFFECT_TONE_PORTA)
 	{
 		if (m_Note != NOTE_NONE)
@@ -172,7 +174,7 @@ void FModuleChannel_ST2::TriggerNote()
 
 // ----------------------------------------------------------------
 // Function:	LoadSample
-// Description:	Sample data and loop change without a note too
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_ST2::LoadSample()
 {
@@ -193,10 +195,11 @@ void FModuleChannel_ST2::LoadSample()
 
 // ----------------------------------------------------------------
 // Function:	SwapSample
-// Description:	Position past the end of a loop goes back to the loop start
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_ST2::SwapSample()
 {
+	// Wrap positions past the loop end to the loop start
 	if ((m_Position >> 16) >= m_LoopEnd && m_LoopStart < m_LoopEnd)
 		m_Position = uint32(m_LoopStart) << 16 | (m_Position & 0xFFFF);
 
@@ -206,7 +209,7 @@ void FModuleChannel_ST2::SwapSample()
 
 // ----------------------------------------------------------------
 // Function:	StartVoice
-// Description:	Sample that ST2 does not load or a position past the end plays nothing
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_ST2::StartVoice()
 {
@@ -244,7 +247,7 @@ void FModuleChannel_ST2::SendPeriod()
 
 // ----------------------------------------------------------------
 // Function:	SendVolume
-// Description:	ST2 scales the low byte of the volume by the global volume
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_ST2::SendVolume()
 {
@@ -337,7 +340,7 @@ void FModuleChannel_ST2::DoVolumeSlide()
 
 // ----------------------------------------------------------------
 // Function:	DoTonePorta
-// Description:	Period wraps at 16 bits before it is compared
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_ST2::DoTonePorta()
 {
@@ -345,6 +348,7 @@ void FModuleChannel_ST2::DoTonePorta()
 	{
 		const uint16 Step = uint16(SLIDE_SCALE * m_Param);
 
+		// Compare after 16-bit wraparound
 		if (m_Period > m_PortaTarget)
 		{
 			m_Period = uint16(m_Period - Step);

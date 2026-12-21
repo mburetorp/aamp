@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleSequencer_Poly
-// Description:	Following the replayer of PolyTracker
+// Description:	PolyTracker sequencer
 // ----------------------------------------------------------------
 class FModuleSequencer_Poly : public FModuleSequencer
 {
@@ -19,31 +19,31 @@ public:
 	FModuleSequencer_Poly(const FModuleSong* pSong, FModuleState* pState);
 	~FModuleSequencer_Poly() = default;
 
-	// Creates a PolyTracker channel
+	// Create a PolyTracker channel
 	virtual FModuleChannel* CreateChannel() override;
 
-	// Starts the song with no jump, pattern delay or pattern loop
+	// Set starting order to iOrder
 	virtual bool SetStartOrder(int iOrder) override;
-	// Applies the jump of the previous row
+	// Apply the jump of the previous row
 	virtual bool ResetRow() override;
-	// Counts down a pattern delay and flags the repeated row
+	// Count down the delay and mark repeated rows
 	virtual bool StepPatternDelay() override;
-	// GUS driver has the global volume of the tick
+	// Send global volume to the GUS driver
 	virtual void ProcessVirtualChannels() override { m_SentGlobalVolume = m_GlobalVolume; }
 	// Returns the pattern loop row, count and whether it loops
 	virtual uint32 GetPatternLoopState() const override;
 
-	// Effect: Sets the speed up to 20h and the BPM above it
+	// Set speed up to 20h and BPM above it
 	void DoSetSpeed(uint8 Param);
-	// Effect: Jumps to row 0 of an order in the order list after the row
+	// Jump to the start of an order after this row
 	void DoPositionJump(uint8 iOrder);
-	// Effect: Breaks to a row of the next order after the row, except on the last row
+	// Break to the next order unless already on the last row
 	void DoPatternBreak(uint8 Row, int PlayingRow);
-	// Effect: Sets the pattern loop row for 0, else jumps back to it a number of times
+	// Set the loop start for 0 or repeat the loop
 	void DoPatternLoop(uint8 Count, int PlayingRow);
-	// Effect: Repeats the row a number of times, except on a repeated row
+	// Ignore pattern delay on repeated rows
 	void DoPatternDelay(uint8 nRows);
-	// Effect: Sets the global volume
+	// Set global volume
 	void DoGlobalVolume(uint8 Param) { m_GlobalVolume = FMin(Param, uint8(64)); }
 
 	// Returns true if the global volume changed during the tick
@@ -54,17 +54,17 @@ public:
 	const FModuleSong_Poly* GetSong() const { return m_pSong; }
 
 private:
-	// Sets the jump of the row, replacing an earlier one
+	// Replace any earlier jump on this row
 	void SetJump(int iOrder, int Row, bool bLoop);
 	// Returns the order PolyTracker is at during a row, the next order on the last row
 	int GetPlayingOrder(int PlayingRow) const;
 
 private:
 	const FModuleSong_Poly* m_pSong;
-	int m_JumpOrder = -1;				// Order the next row jumps to, -1 for none
-	int m_JumpRow = 0;					// Row the next row jumps to
-	int m_LoopRow = 0;					// Row a pattern loop goes back to
-	uint8 m_LoopCount = 0;				// Loops left, which stays when the loop ends
+	int32 m_JumpOrder = -1;				// Order the next row jumps to, -1 for none
+	int32 m_JumpRow = 0;				// Row the next row jumps to
+	int32 m_LoopRow = 0;				// Row a pattern loop goes back to
+	uint8 m_LoopCount = 0;				// Loop count retained after the loop
 	uint8 m_GlobalVolume = 64;			// 0 - 64
 	uint8 m_SentGlobalVolume = 64;		// Global volume of the last tick
 	bool m_bJumpLoop = false;			// Jump is a pattern loop

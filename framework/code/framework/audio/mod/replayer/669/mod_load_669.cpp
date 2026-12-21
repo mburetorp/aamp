@@ -89,7 +89,7 @@ static bool C669_LoadSample(FReader& rStream, FModuleInstrument& rInstrument, FA
 
 // ----------------------------------------------------------------
 // Function:	C669_LoadSampleData
-// Description:	Loads the data of a sample and sets bTruncated if the end of the file cuts it off
+// Description:	Load sample data and flag truncated samples
 // ----------------------------------------------------------------
 static bool C669_LoadSampleData(FReader& rStream, FModuleSample& rSample, bool& bTruncated)
 {
@@ -117,7 +117,7 @@ static bool C669_LoadSampleData(FReader& rStream, FModuleSample& rSample, bool& 
 
 // ----------------------------------------------------------------
 // Function:	C669_LoadPattern
-// Description:	Notes store the command + 1 as the effect and the volume + 1 in the volume column
+// Description:	N/A
 // ----------------------------------------------------------------
 static bool C669_LoadPattern(FReader& rStream, FModulePattern& rPattern, const int nRows, int& rnHighNotes)
 {
@@ -142,7 +142,7 @@ static bool C669_LoadPattern(FReader& rStream, FModulePattern& rPattern, const i
 
 			if (pData[0] < C669_NO_NOTE)
 			{
-				// Ignore notes above B-4, which no module has
+				// Ignore notes above B-4
 				if (pData[0] >> 2 < C669_NUM_NOTES)
 				{
 					Note.m_NoteNumber = sint8(pData[0] >> 2);
@@ -154,6 +154,7 @@ static bool C669_LoadPattern(FReader& rStream, FModulePattern& rPattern, const i
 				}
 			}
 
+			// Store volume and command plus one to reserve zero for empty fields
 			if (pData[0] != C669_NO_NOTE_OR_VOLUME)
 				Note.m_VolumeColumn = uint8((pData[1] & 0xF) + 1);
 
@@ -238,7 +239,7 @@ bool FModuleSongLoader::Load669(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 		rSong.m_Instruments[i]->m_bValid = rSong.m_Instruments[i]->GetSample(0).m_bValid;
 	}
 
-	// Load patterns, which end at their break row. Unsaved patterns are empty
+	// Load patterns up to the break row and leave unsaved patterns empty
 	rSong.AllocatePatterns(nPatterns);
 
 	int nHighNotes = 0;
@@ -280,9 +281,10 @@ bool FModuleSongLoader::Load669(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 
 	for (int i = 0; i < nOrders; i++)
 		rSong.m_aOrders[i] = Header.m_aOrders[i];
+
 	FMemory::Copy(rSong.m_aPatternTempos, Header.m_aTempos, sizeof(rSong.m_aPatternTempos));
 
-	// Loop order past the order list plays garbage in Composer 669, so loop to order 0
+	// Loop to order 0 when Composer 669 would read past the order list
 	rSong.m_bLoaded = true;
 	rSong.m_nOrders = uint16(nOrders);
 	rSong.m_nChannels = FModuleSong_669::NUM_CHANNELS;

@@ -25,9 +25,9 @@ public:
 
 	// Start the next section with fresh loop states and keep the played rows and orders
 	void StartSection();
-	// Record a row with the loop hash (0 for no loop). Returns false to end the section
+	// Record a row visit, returns false at section end
 	bool Visit(int iOrder, int Row, bool bNewEntry, uint64 LoopState);
-	// Mark a row as played without a pattern loop. Returns false if already marked
+	// Mark a row as played, returns false if already marked
 	bool AddRow(int iOrder, int Row);
 	// Mark an order as played so it is skipped when choosing the next section
 	void AddOrder(int iOrder) { m_Orders.SetBit(uint(iOrder), true); }

@@ -13,7 +13,7 @@ class FModuleChannel_XT;
 
 // ----------------------------------------------------------------
 // Class:		FModuleSequencer_XT
-// Description:	Following the replayer of X-Tracker 1.03
+// Description:	X-Tracker sequencer
 // ----------------------------------------------------------------
 class FModuleSequencer_XT : public FModuleSequencer
 {
@@ -44,31 +44,31 @@ public:
 	FModuleSequencer_XT(const FModuleSong* pSong, FModuleState* pState);
 	~FModuleSequencer_XT() = default;
 
-	// Creates an X-Tracker channel
+	// Create an X-Tracker channel
 	virtual FModuleChannel* CreateChannel() override;
-	// Keeps the channels for the GUS driver
+	// Collect one virtual channel per song channel in index order
 	virtual void CollectVirtualChannels(const FArray<FModuleChannel*>& Channels, FArray<FModuleVirtualChannel*>& rVirtualChannels) override;
 
-	// Starts the song at tick frame speed 33 without a BPM
+	// Set starting order to iOrder
 	virtual bool SetStartOrder(int iOrder) override;
-	// Applies the beat of the pattern to the BPM
+	// Adjust tempo to the pattern beat
 	virtual void ResetPattern() override;
-	// Runs the global track of the row
+	// Run the global row track
 	virtual void ProcessRow() override;
-	// Moves to the loop start after the order the loop ends at
+	// Jump to the loop start after the last loop order
 	virtual bool SetNextOrder() override;
-	// Sends the changes of every track to the voice of the track
+	// Update the voice for each track
 	virtual void ProcessVirtualChannels() override;
 
 	// Returns a GUS voice for a start, the first free one or else the first that fades, -1 for none
 	int AllocateVoice();
-	// Fades a GUS voice out, which frees it after the tick
+	// Fade out a GUS voice for release after the tick
 	void FreeVoice(int iVoice) { m_aVoiceStates[iVoice] = VOICE_FADING; }
-	// Sets the frequency control of a GUS voice
+	// Set the frequency control of a GUS voice
 	void SetVoiceFrequency(int iVoice, uint16 Frequency) { m_aVoiceFrequencies[iVoice] = Frequency; }
-	// Returns the frequency control of a GUS voice, which a new voice keeps from the last note
+	// Returns the frequency setting of a GUS voice
 	uint16 GetVoiceFrequency(int iVoice) const { return m_aVoiceFrequencies[iVoice]; }
-	// Sets the pan of a GUS voice, -1 for a track without a voice
+	// Set GUS pan (-1 for a track without a voice)
 	void SetVoicePan(int iVoice, uint8 Pan);
 	// Returns the pan of a GUS voice (0 - 15)
 	uint8 GetVoicePan(int iVoice) const { return m_aVoicePans[iVoice]; }
@@ -81,11 +81,11 @@ public:
 	const FModuleSong_XT* GetSong() const { return m_pSong; }
 
 private:
-	// Sets the tick frame speed, which ends the BPM
+	// Set the tick frame speed and clear the BPM
 	void SetTickFrameSpeed(int Speed);
-	// Sets the BPM with the ticks per beat, where a BPM of 0 or no beat keeps the tick frame speed
+	// Set tempo in beats per minute
 	void SetBpm(int Bpm);
-	// Sets the ticks of a row and the GUS timer for a tick frame speed
+	// Set row timing from the tick frame speed
 	void SetTimer(int Speed);
 
 private:
@@ -93,11 +93,10 @@ private:
 	FArray<FModuleChannel_XT*> m_Channels;
 	int32 m_TickFrameSpeed = 0;						// Rows play at this / 4 Hz
 	int32 m_Bpm = 0;								// 0 when the tick frame speed sets the tempo
-	uint8 m_Beat = 0;								// Ticks per beat in the high nibble
-	uint8 m_Shift = 0;								// Row has 1 << shift ticks after the first
-
+	int32 m_nVoices = 0;							// GUS voice for each track and at least 14
 	uint16 m_aVoiceFrequencies[MAX_TRACKS] = {};	// Frequency control of each GUS voice
 	uint8 m_aVoicePans[MAX_TRACKS] = {};			// Pan of each GUS voice (0 - 15)
 	uint8 m_aVoiceStates[MAX_TRACKS] = {};			// VOICE_FREE, VOICE_FADING or VOICE_ACTIVE
-	int m_nVoices = 0;								// GUS voice for each track and at least 14
+	uint8 m_Beat = 0;								// Ticks per beat in the high nibble
+	uint8 m_Shift = 0;								// Row has 1 << shift ticks after the first
 };

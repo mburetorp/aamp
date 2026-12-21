@@ -61,7 +61,7 @@ struct PSM_Chunk
 
 // ----------------------------------------------------------------
 // Function:	PSM_Id
-// Description:	Returns a chunk ID as it reads as a little-endian dword
+// Description:	Returns the chunk ID as a little-endian integer
 // ----------------------------------------------------------------
 static constexpr uint32 PSM_Id(const char (&aId)[5])
 {
@@ -88,7 +88,7 @@ static uint32 PSM_Read32(const uint8* p)
 
 // ----------------------------------------------------------------
 // Function:	PSM_ReadChunks
-// Description:	Reads the chunks of a chunk body or of the file
+// Description:	Read chunks from a file or parent chunk
 // ----------------------------------------------------------------
 static bool PSM_ReadChunks(const uint8* pData, uint32 Size, FArray<PSM_Chunk>& rChunks)
 {
@@ -116,7 +116,7 @@ static bool PSM_ReadChunks(const uint8* pData, uint32 Size, FArray<PSM_Chunk>& r
 
 // ----------------------------------------------------------------
 // Function:	PSM_LoadSong
-// Description:	Reads the script of a SONG chunk into a sub song, a play op becomes the next order
+// Description:	Load a subsong from a SONG script
 // ----------------------------------------------------------------
 static bool PSM_LoadSong(const PSM_Chunk& Chunk, const FArray<PSM_Chunk>& Patterns, int iSong, FArray<FModuleSong_PSM::LSubSong>& rSubSongs, FArray<FModuleSong_PSM::LOrderLine>& rOrderLines, uint16* aOrders)
 {
@@ -221,7 +221,7 @@ struct PSM_PatternWarnings
 
 // ----------------------------------------------------------------
 // Function:	PSM_LoadPattern
-// Description:	Reads the events into notes indexed by row * 32 + channel and returns the number of channels with events
+// Description:	Load pattern events and update the row and channel counts
 // ----------------------------------------------------------------
 static bool PSM_LoadPattern(const PSM_Chunk& Chunk, int iPattern, bool bPlayed, FArray<FModuleNote>& rNotes, int& rnRows, int& rnChannels, PSM_PatternWarnings& rWarnings)
 {
@@ -316,7 +316,7 @@ static bool PSM_LoadPattern(const PSM_Chunk& Chunk, int iPattern, bool bPlayed, 
 				Event.m_Effect = pData[Pos++];
 				Event.m_Mask |= FModuleNote::MASK_EFFECT;
 
-				// MLPR skips the param bytes of the effect table, so an effect past it cannot be read
+				// MLPR needs the effect table to skip parameter bytes
 				const int nParams = FModuleChannel_PSM::GetEffectParamCount(Event.m_Effect);
 				if (nParams < 0)
 				{
@@ -351,7 +351,7 @@ static bool PSM_LoadPattern(const PSM_Chunk& Chunk, int iPattern, bool bPlayed, 
 				continue;
 			}
 
-			// Two events of a channel on a row merge with the fields of the later one, which is how MLPR plays them
+			// Merge events in the same cell and keep the latest value of each field
 			rnChannels = FMax(rnChannels, iChannel + 1);
 
 			FModuleNote& rCell = Grid[iRow * nChannels + iChannel];
@@ -396,7 +396,7 @@ static bool PSM_LoadPattern(const PSM_Chunk& Chunk, int iPattern, bool bPlayed, 
 
 // ----------------------------------------------------------------
 // Function:	PSM_LoadSample
-// Description:	Both formats use the same type bits. The Sound Blaster drivers start a loop one sample before the loop start and never play the last sample
+// Description:	N/A
 // ----------------------------------------------------------------
 static void PSM_LoadSample(const uint8 Type, const uint32 Length, const uint32 RepeatStart, const uint32 RepeatEnd, const uint8* pData, const uint32 nData, const uint8 Volume, FModuleInstrument& rInstrument, FArray<FUniquePtr<FModuleSample>>& rSamples, bool& rbTruncated, bool& rbInvalidLoop)
 {
@@ -410,6 +410,7 @@ static void PSM_LoadSample(const uint8 Type, const uint32 Length, const uint32 R
 	rSample.m_LoopMode = FModuleWaveform::LLoopMode::NONE;
 	rSample.m_nSamples = int32(FMin(Length, uint32(0x7FFFFFFF)));
 
+	// Sound Blaster drivers start sample loops one sample early
 	if (Type & PSM_SAMPLE_TYPE_LOOP && Length > 0)
 	{
 		// Clamp the loop to the sample length because MASI can play past the sample data
@@ -429,10 +430,11 @@ static void PSM_LoadSample(const uint8 Type, const uint32 Length, const uint32 R
 	if (rSample.m_nSamples == 0)
 		return;
 
-	// Sample of one byte plays nothing but still starts, so it is kept as one silent sample
+	// Keep one silent byte because single-byte samples still start
 	uint32 nPlayed = uint32(rSample.m_nSamples);
 	if (rSample.m_LoopMode == FModuleWaveform::LLoopMode::NONE)
 	{
+		// Skip the last sample
 		nPlayed--;
 		rSample.m_nSamples = FMax(int32(nPlayed), int32(1));
 	}
@@ -458,7 +460,7 @@ static void PSM_LoadSample(const uint8 Type, const uint32 Length, const uint32 R
 
 // ----------------------------------------------------------------
 // Function:	LoadPSM
-// Description:	Loads a module of the newer format of Epic MegaGames MASI
+// Description:	Load a module in the newer MASI format
 // ----------------------------------------------------------------
 bool FModuleSongLoader::LoadPSM(FUniquePtr<FModuleSong>& rResult, FReader& rStream, const FModulePreferences&, FModuleInfo* pModuleInfo)
 {
@@ -521,7 +523,7 @@ bool FModuleSongLoader::LoadPSM(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 		return false;
 	}
 
-	// Later MASI of Sinaria names patterns with 8 characters and has other script ops, which MLPR v3.50 does not read
+	// Sinaria uses 8-character pattern names and script operations unknown to MLPR v3.50
 	for (const PSM_Chunk& Pattern : Patterns)
 	{
 		if (Pattern.m_Size >= 8 && PSM_Read32(Pattern.m_pData + 4) == PSM_Id("PATT"))
@@ -555,7 +557,7 @@ bool FModuleSongLoader::LoadPSM(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 		PatternNotes.SetNum(Patterns.GetNum());
 		PatternRows.SetNum(Patterns.GetNum());
 
-		// MLPR reads the events of every channel on a row and runs the effects of the song channels only, so an event past them plays on a separate channel
+		// MLPR reads extra channels separately because only song channels run effects
 		PSM_PatternWarnings Warnings;
 		for (int i = 0; i < Patterns.GetNum(); i++)
 		{
@@ -686,7 +688,7 @@ bool FModuleSongLoader::LoadPSM(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 
 // ----------------------------------------------------------------
 // Function:	PSM16_ReadName
-// Description:	Name ends at the first null, the rest of the field can be left from an older name
+// Description:	N/A
 // ----------------------------------------------------------------
 static FString PSM16_ReadName(const uint8* pName, int MaxLength)
 {
@@ -702,7 +704,7 @@ static FString PSM16_ReadName(const uint8* pName, int MaxLength)
 
 // ----------------------------------------------------------------
 // Function:	PSM16_LoadPattern
-// Description:	LPR reads the events of a row by channel and stops at one out of channel order or past the channels
+// Description:	N/A
 // ----------------------------------------------------------------
 static bool PSM16_LoadPattern(const uint8* pData, uint32 Size, int iPattern, int nChannels, FModulePattern& rPattern, PSM_PatternWarnings& rWarnings)
 {
@@ -796,6 +798,7 @@ static bool PSM16_LoadPattern(const uint8* pData, uint32 Size, int iPattern, int
 			const int iChannel = Flags & PSM16_EVENT_CHANNEL;
 			if (bSkip || iChannel < iNextChannel || iChannel >= nChannels)
 			{
+				// LPR skips the rest of the row after an invalid or out-of-order channel
 				bSkip = true;
 				rWarnings.m_nInvalidChannels++;
 				continue;
@@ -823,7 +826,7 @@ static bool PSM16_LoadPattern(const uint8* pData, uint32 Size, int iPattern, int
 
 // ----------------------------------------------------------------
 // Function:	LoadPSM16
-// Description:	Loads a module of the older format of Epic MegaGames MASI the way PSM Loader v1.02 does
+// Description:	Load a module in the original MASI format
 // ----------------------------------------------------------------
 bool FModuleSongLoader::LoadPSM16(FUniquePtr<FModuleSong>& rResult, const FArray<uint8>& File, FModuleInfo* pModuleInfo)
 {
@@ -886,7 +889,7 @@ bool FModuleSongLoader::LoadPSM16(FUniquePtr<FModuleSong>& rResult, const FArray
 		}
 	}
 
-	// Load patterns, which start on the paragraph their size rounds down to
+	// Round each pattern size down to a multiple of 16 bytes
 	{
 		rSong.AllocatePatterns(nPatterns);
 
@@ -915,7 +918,7 @@ bool FModuleSongLoader::LoadPSM16(FUniquePtr<FModuleSong>& rResult, const FArray
 			FLog::Warning("PSM: %i sample offsets not in 256 byte steps", Warnings.m_nInvalidOffsets);
 	}
 
-	// Load samples. A missing sample reads the header at 0000:0000, which is zeros here
+	// Use a zero header for missing samples that MASI reads at 0000:0000
 	{
 		// MASI indexes the samples by number - 1 and a later sample replaces an earlier one with the number
 		const uint8* apHeaders[FModuleSong_PSM16::MAX_SAMPLES] = { };

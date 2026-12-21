@@ -13,7 +13,7 @@ class FModuleChannel_UT;
 
 // ----------------------------------------------------------------
 // Class:		FModuleSequencer_UT
-// Description:	Following the replayer of Ultra Tracker 1.6
+// Description:	Ultra Tracker sequencer
 // ----------------------------------------------------------------
 class FModuleSequencer_UT : public FModuleSequencer
 {
@@ -24,25 +24,25 @@ public:
 	FModuleSequencer_UT(const FModuleSong* pSong, FModuleState* pState);
 	~FModuleSequencer_UT() = default;
 
-	// Creates an Ultra Tracker channel
+	// Create an Ultra Tracker channel
 	virtual FModuleChannel* CreateChannel() override;
 	// Collect one virtual channel per song channel in index order
 	virtual void CollectVirtualChannels(const FArray<FModuleChannel*>& Channels, FArray<FModuleVirtualChannel*>& rVirtualChannels) override;
 
-	// Starts the song at speed 6 and 125 BPM
+	// Set starting order to iOrder
 	virtual bool SetStartOrder(int iOrder) override;
-	// Moves to the next order after a row with a break
+	// Advance to the next order after a pattern break
 	virtual bool ResetRow() override;
-	// Moves to the next order at the break row
+	// Move to the next order at the break row
 	virtual bool SetNextOrder() override;
-	// Sends the frequency, the volume and the pan of every channel to the voice of the channel
+	// Send frequency, volume and pan to each voice
 	virtual void ProcessVirtualChannels() override;
 
-	// Effect: Sets the speed below 30h and the BPM from 30h
+	// Set speed below 30h and BPM from 30h
 	void DoSetSpeed(uint8 Param);
-	// Effect: Breaks to a row given in decimal of the next order after the row
+	// Break to a decimal row in the next order
 	void DoPatternBreak(uint8 Param);
-	// Speed 0 sets speed 6 and 125 BPM
+	// Restore defaults at speed 0
 	void CheckSpeed();
 
 	// Returns the speed
@@ -51,7 +51,7 @@ public:
 	const FModuleSong_UT* GetSong() const { return m_pSong; }
 
 private:
-	// Sets the tempo of the GUS timer for a BPM
+	// Set timer tempo from BPM
 	void SetTimerTempo(uint8 Bpm);
 
 private:

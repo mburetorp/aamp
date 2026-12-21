@@ -66,9 +66,9 @@ public:
 	FModuleAudioPlayer(FSubmixVoice& rSubmix);
 	~FModuleAudioPlayer();
 
-	// Load a song to play. Returns false if it is not loaded
+	// Load a song for playback, returns false on failure
 	bool Load(const FModuleSong*);
-	// Release the song, which the owner does before freeing it
+	// Release the song before the owner frees it
 	void Unload();
 	// Play entire loaded module
 	bool Play();
@@ -119,7 +119,7 @@ private:
 	bool BeginSeek();
 	// Restart the replayer and virtual channels for a seek
 	bool RestartSeekSection(const FModuleSections&, int iSection);
-	// Returns the section frame of the row RowOffset rows from the row playing at Time or 0 if there is none
+	// Returns the first frame of the target row or 0 if not found
 	int FindRowFrames(const FModuleSections& Sections, int iSection, FDuration Time, int RowOffset) const;
 	// Render module frame
 	void RenderFrame(uint64 SampleClock, bool bSeek);

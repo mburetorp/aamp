@@ -49,7 +49,7 @@ constexpr uint8 XT_SINE[128] = {
 
 // ----------------------------------------------------------------
 // Function:	XT_GetGusAmplitude
-// Description:	Linear amplitude of a 12-bit GUS volume, 4 bits of exponent and 8 of mantissa
+// Description:	Returns the linear amplitude of a 12-bit GUS volume
 // ----------------------------------------------------------------
 static uint64 XT_GetGusAmplitude(const uint16 Volume)
 {
@@ -67,7 +67,7 @@ FModuleChannel_XT::FModuleChannel_XT(FModuleSequencer_XT* pSequencer)
 
 // ----------------------------------------------------------------
 // Function:	ProcessRow
-// Description:	Only the tracks of the pattern read their row
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_XT::ProcessRow(FModuleState* pState, const FModuleNote&)
 {
@@ -78,16 +78,18 @@ void FModuleChannel_XT::ProcessRow(FModuleState* pState, const FModuleNote&)
 		m_bStarted = true;
 	}
 
+	// Skip tracks outside the current pattern
 	if (GetChannel() < m_pSequencer->GetNumTracks())
 		ReadCell(m_pSequencer->GetSong()->GetCell(pState->GetPattern(), pState->GetRow(), GetChannel()));
 }
 
 // ----------------------------------------------------------------
 // Function:	ProcessEffects
-// Description:	Ticks of a row delay run no effects
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_XT::ProcessEffects(FModuleState* pState)
 {
+	// Row delay ticks skip all effects
 	if (GetChannel() >= m_pSequencer->GetNumTracks() || pState->GetTick() >= pState->GetSpeed())
 		return;
 
@@ -98,7 +100,7 @@ void FModuleChannel_XT::ProcessEffects(FModuleState* pState)
 
 // ----------------------------------------------------------------
 // Function:	ComputeFinalVolume
-// Description:	Linear amplitude of the GUS volume, 8192 at volume 255, split by the pan
+// Description:	Split GUS volume between the left and right channels
 // ----------------------------------------------------------------
 void FModuleChannel_XT::ComputeFinalVolume(int& rVolumeL, int& rVolumeR) const
 {
@@ -113,18 +115,19 @@ void FModuleChannel_XT::ComputeFinalVolume(int& rVolumeL, int& rVolumeR) const
 
 // ----------------------------------------------------------------
 // Function:	ComputeFinalFrequency
-// Description:	GUS ignores bit 0 of the frequency control with 32 voices
+// Description:	N/A
 // ----------------------------------------------------------------
 int FModuleChannel_XT::ComputeFinalFrequency() const
 {
 	const uint16 Frequency = m_iVoice >= 0 ? m_pSequencer->GetVoiceFrequency(m_iVoice) : 0;
 
+	// GUS ignores bit 0 of the frequency control with 32 voices
 	return int(uint32(Frequency & 0xFFFE) * m_pSequencer->GetSong()->GetGusRate() / 1024);
 }
 
 // ----------------------------------------------------------------
 // Function:	UpdateVoice
-// Description:	Track past the tracks of the pattern has no voice. A new voice keeps the frequency of the last note until it gets one
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_XT::UpdateVoice()
 {
@@ -214,7 +217,7 @@ void FModuleChannel_XT::UpdateVoice()
 
 // ----------------------------------------------------------------
 // Function:	ReadCell
-// Description:	Instrument restarts the sample at the sample volume and a note only changes the pitch
+// Description:	N/A
 // ----------------------------------------------------------------
 void FModuleChannel_XT::ReadCell(const uint8* pCell)
 {
@@ -223,6 +226,7 @@ void FModuleChannel_XT::ReadCell(const uint8* pCell)
 	m_Flags &= FLAG_KEPT;
 	const uint8 Info = pCell[LSong::CELL_INFO];
 
+	// Instruments restart the sample at default volume while notes only change pitch
 	if (Info & LSong::INFO_INSTRUMENT)
 	{
 		m_iSample = pCell[LSong::CELL_INSTRUMENT];
@@ -461,7 +465,7 @@ void FModuleChannel_XT::StartVolumeEffect(const uint8 Effect, const uint8 Data, 
 		case VOLUME_VIBRATO_TRIANGLE:
 		case VOLUME_VIBRATO_SQUARE:
 		{
-			// Base volume is in the high byte and the depth in the low byte, from the volume the vibrato started at
+			// Vibrato starts with base volume in the high byte and depth in the low byte
 			const int Factor = (Data & 0xF) + 1;
 			const uint8 Volume = bChanged ? m_Volume : uint8((m_VolumeC >> 8) + (m_VolumeC & 0xFF));
 			const uint8 Depth = uint8(Volume * Factor >> 5);
@@ -794,13 +798,14 @@ void FModuleChannel_XT::SetVibratoVolume(const uint8 Delta, const bool bNegative
 
 // ----------------------------------------------------------------
 // Function:	ComputeGusFrequency
-// Description:	C-3 frequency for the GUS rate times the pitch factor, in 16 bits like the driver
+// Description:	N/A
 // ----------------------------------------------------------------
 uint16 FModuleChannel_XT::ComputeGusFrequency() const
 {
 	const FModuleSong_XT* pSong = m_pSequencer->GetSong();
 	const uint32 Base = ((uint32(pSong->GetSampleHeader(m_iSample).m_C3Frequency) << 10) / pSong->GetGusRate()) & 0xFFFF;
 
+	// Driver stores the result in 16 bits
 	return uint16(Base * pSong->GetPitchFactor(m_Pitch) >> 10);
 }
 

@@ -11,7 +11,7 @@
 
 // ----------------------------------------------------------------
 // Class:		FModuleSequencer_ST3
-// Description:	Scream Tracker 3 song flow
+// Description:	Scream Tracker 3 sequencer
 // ----------------------------------------------------------------
 class FModuleSequencer_ST3 : public FModuleSequencer
 {
@@ -19,18 +19,18 @@ public:
 	FModuleSequencer_ST3(const FModuleSong* pSong, FModuleState* pState);
 	~FModuleSequencer_ST3() = default;
 
-	// Creates a Scream Tracker 3 channel
+	// Create a Scream Tracker 3 channel
 	virtual FModuleChannel* CreateChannel() override;
-	// Collects channel indices in process order
+	// Collect channel indices in process order
 	virtual void CollectProcessOrder(int nChannels, FArray<int>& rProcessOrder) override;
 
-	// Moves to the first order from iOrder that plays a pattern
+	// Set starting order to iOrder
 	virtual bool SetStartOrder(int iOrder) override;
-	// Resets the pattern loop
+	// Reset the pattern loop
 	virtual void ResetPattern() override;
-	// Drops a break on a row that repeats
+	// Drop a break on a row that repeats
 	virtual bool ResetRow() override;
-	// Moves to the next order that plays a pattern
+	// Move to the next order that plays a pattern
 	virtual bool SetNextOrder() override;
 	// Returns the global pattern loop and the break it defers in one value
 	virtual uint32 GetPatternLoopState() const override;
@@ -41,10 +41,10 @@ public:
 	void SetPatternJump(int iOrder);
 	// Break to a row of the next order, deferred to the end of a pattern loop
 	void SetPatternBreak(int Row);
-	// Pattern delay, only the first on a row is used
+	// Apply only the first pattern delay on a row
 	void SetPatternDelay(int Delay);
 
-	// Pattern loop (SBx) on the current row
+	// Apply pattern loop (SBx)
 	void DoPatternRepeat(int Count);
 
 	// Returns the global volume (0 - 64)
@@ -53,7 +53,7 @@ public:
 	const FModuleSong_ST3* GetSong() const { return m_pSong; }
 
 private:
-	// Marks the row as a pattern delay repeat
+	// Mark the row as a pattern delay repeat
 	virtual void ResetPatternDelayRow() override;
 
 	// Returns the first order from iOrder that plays a pattern
