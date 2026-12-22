@@ -196,6 +196,38 @@ int FModuleChannel_PT::ComputeFinalFrequency() const
 }
 
 // ----------------------------------------------------------------
+// Function:	GetReplayerFlags
+// Description:	N/A
+// ----------------------------------------------------------------
+uint32 FModuleChannel_PT::GetReplayerFlags(const LTracker Tracker)
+{
+	uint32 Flags = 0;
+	switch (Tracker)
+	{
+		case LTracker::PROTRACKER:
+		case LTracker::SOUNDTRACKER_26:
+		case LTracker::ICETRACKER:
+		case LTracker::NOISETRACKER:
+		case LTracker::HIS_MASTERS_NOISETRACKER:
+		case LTracker::STARTREKKER:
+		case LTracker::CHIPTRACKER:
+		case LTracker::SOUNDTRACKER:
+		case LTracker::OCTALYSER:
+		case LTracker::DIGITAL_TRACKER:
+		case LTracker::STARTREKKER_8:
+			Flags |= FLAG_PORTA_LIMITS | FLAG_PAULA_LIMITS | FLAG_PT_SAMPLE_OFFSET;
+			break;
+		case LTracker::ULTIMATE_SOUNDTRACKER:
+			Flags |= FLAG_PAULA_LIMITS | FLAG_PT_SAMPLE_OFFSET;
+			break;
+		default:
+			break;
+	}
+
+	return Flags;
+}
+
+// ----------------------------------------------------------------
 // Function:	HandleNewInstrument
 // Description:	N/A
 // ----------------------------------------------------------------

@@ -15,13 +15,16 @@
 // ----------------------------------------------------------------
 class FModuleChannel_PT : public FModuleChannel
 {
+	using LTracker = FModuleSong_PT::LTracker;
+
 public:
 	static constexpr int PORTA_PERIOD_MIN	= 113;		// B-3
 	static constexpr int PORTA_PERIOD_MAX	= 856;		// C-1
+	static constexpr int NOTE_PT_MIN		= 12;		// C-1 in the MOD period table
 	static constexpr int NOTE_PT_MAX		= 47;		// B-3 in the MOD period table
 
-	// Song format flags
-	enum
+	// Replayer flags
+	enum : uint32
 	{
 		FLAG_NTSC_FREQUENCY					= F_BIT(0),
 		FLAG_PORTA_LIMITS					= F_BIT(1),	// Portamento stops at the PT note range
@@ -88,6 +91,9 @@ public:
 	// Compute frequency from the final period
 	virtual int ComputeFinalFrequency() const override;
 
+	// Returns the replayer flags to use for a tracker
+	static uint32 GetReplayerFlags(LTracker Tracker);
+
 private:
 	// Set the sample of the instrument
 	void HandleNewInstrument();
@@ -152,7 +158,7 @@ private:
 	// Returns true if PT keeps the previous period on tick 0
 	bool IsPeriodKept() const;
 	// Returns true if a FLAG_* flag is set
-	bool HasSongFlag(int Flag) const { return GetSong()->HasFlag(Flag); }
+	bool HasSongFlag(uint32 Flag) const { return GetSong()->HasFlag(Flag); }
 	// Returns the finetune of the row or sample
 	int32 GetFineTune() const;
 	// Returns the PT song
