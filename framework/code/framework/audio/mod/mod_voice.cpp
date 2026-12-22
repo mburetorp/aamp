@@ -485,6 +485,18 @@ void FModuleVoice::SetInterpolation(bool bInterpolation)
 }
 
 // ----------------------------------------------------------------
+// Function:	ReplaceWaveform
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleVoice::ReplaceWaveform(const FModuleWaveform* pOld, const FModuleWaveform* pNew)
+{
+	F_ASSERT(pNew->GetNumSamples() == pOld->GetNumSamples());
+
+	if (m_pWaveform == pOld)
+		m_pWaveform = pNew;
+}
+
+// ----------------------------------------------------------------
 // Function:	IsPlaying
 // Description:	N/A
 // ----------------------------------------------------------------

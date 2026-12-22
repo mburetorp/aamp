@@ -7,6 +7,7 @@
 #pragma once
 
 #include <atomic>
+#include <framework/base/container/flatmap.h>
 #include <framework/base/container/ringbuffer.h>
 #include <framework/base/concurrency/mutex.h>
 #include <framework/audio/base/mixer/voicegroup.h>
@@ -130,9 +131,17 @@ private:
 	// Produce visualization data for this frame
 	void ProduceVisualizationData(uint64 SampleClock);
 
+	// Invert sample data (EFx in Protracker)
+	void InvertSampleData(int iSample, uint iSampleData);
+	// Restore written waveforms from song
+	void RestoreSampleData();
+	// Returns the played waveform from a song waveform (copy or itself)
+	const FModuleWaveform& GetPlayedWaveform(const FModuleWaveform&) const;
+
 private:
 	FArray<LChannelInfo> m_ChannelInfos;
 	FArray<LVirtualChannelInfo> m_VirtualChannelInfos;
+	FFlatMap<const FModuleWaveform*, FUniquePtr<FModuleWaveform>> m_WaveformCopies;
 	FRingBufferHeap<FModuleVisFrame> m_VisFrames;
 	FModuleVisFrame m_CurrentVisFrame;
 	FModuleReplayer m_Replayer;

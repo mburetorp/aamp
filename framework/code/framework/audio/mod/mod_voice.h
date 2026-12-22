@@ -45,6 +45,9 @@ public:
 	void SetWaveform(const FModuleWaveform*);
 	// Set resample interpolation (thread-safe)
 	void SetInterpolation(bool bInterpolation);
+
+	// Replace waveform with one with the same length and properties
+	void ReplaceWaveform(const FModuleWaveform* pOld, const FModuleWaveform* pNew);
 	// Copy RMS from other voice
 	void CopyRMS(const FModuleVoice& Source) { m_MeanSquareEnvelope = Source.m_MeanSquareEnvelope; }
 

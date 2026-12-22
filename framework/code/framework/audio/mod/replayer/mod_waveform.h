@@ -23,6 +23,7 @@ public:
 	};
 
 	FModuleWaveform() = default;
+	FModuleWaveform(const FModuleWaveform&);
 	~FModuleWaveform();
 
 	// Allocate mono from signed 8 bit PCM
@@ -37,6 +38,9 @@ public:
 	void Create(LLoopMode, uint LoopStart, uint LoopEnd, LLoopMode SustainLoopMode = LLoopMode::NONE, uint SustainLoopStart = 0, uint SustainLoopEnd = 0);
 	// Free memory
 	void Destroy();
+
+	// Invert sample at position
+	void InvertSample(uint iSample);
 
 	// Returns channel PCM data or nullptr for the right channel of a mono sample
 	const int16* GetPCM(int iChannel) const { return m_pPCM[iChannel]; }
@@ -56,6 +60,9 @@ public:
 	uint GetSustainLoopStart() const { return m_SustainLoopStart; }
 	// Returns the sustain loop end sample position
 	uint GetSustainLoopEnd() const { return m_SustainLoopEnd; }
+
+	// Replace the data and loops with a copy of a waveform
+	FModuleWaveform& operator = (const FModuleWaveform&);
 
 private:
 	// Allocate one channel from signed 8 bit PCM with room for the interpolation padding

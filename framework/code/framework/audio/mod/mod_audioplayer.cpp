@@ -109,7 +109,8 @@ void FModuleAudioPlayer::Stop()
 	m_ChannelInfos.Clear();
 	m_VirtualChannelInfos.Clear();
 
-	// Destroy voices after releasing mutex
+	// Destroy voices after releasing mutex and before the waveforms they play
+	auto WaveformCopies = FMove(m_WaveformCopies);
 	auto VoiceGroup = FMove(m_VoiceGroup);
 	auto AdlibVoiceGroup = FMove(m_AdlibVoiceGroup);
 	m_Mutex.Unlock();
@@ -425,6 +426,8 @@ bool FModuleAudioPlayer::RestartSeekSection(const FModuleSections& Sections, int
 		return false;
 
 	ResetVirtualChannels();
+	RestoreSampleData();
+
 	m_Frame.m_State = m_Replayer.GetState();
 
 	return true;
@@ -486,7 +489,12 @@ void FModuleAudioPlayer::RenderFrame(uint64 SampleClock, bool bSeek)
 	m_Mutex.Lock();
 
 	// Render module tick
+	const int iSection = m_Frame.m_State.GetSection();
 	const bool bEndOfSong = !m_Replayer.RenderFrame(m_Frame);
+
+	// Restore loaded samples when a new section starts
+	if (m_Frame.m_State.GetSection() != iSection)
+		RestoreSampleData();
 
 	// Update voices
 	const FModuleSong* pSong = m_Replayer.GetSong();
@@ -533,7 +541,7 @@ void FModuleAudioPlayer::RenderFrame(uint64 SampleClock, bool bSeek)
 				// Set parameters and start voice
 				pNewVoice->SetVolume(rVirtualChannelInfo.m_aVoiceVolume[0], rVirtualChannelInfo.m_aVoiceVolume[1]);
 				pNewVoice->SetDownmix(m_bMono);
-				pNewVoice->SetWaveform(&Sample.m_Waveform);
+				pNewVoice->SetWaveform(&GetPlayedWaveform(Sample.m_Waveform));
 				pNewVoice->SetSampleRate(rVirtualChannelInfo.m_SampleRate);
 				pNewVoice->SetResonantFilter(rVirtualChannelInfo.m_FilterCutoff, rVirtualChannelInfo.m_FilterResonance);
 				pNewVoice->Start(Event.m_Parameter0);
@@ -608,6 +616,11 @@ void FModuleAudioPlayer::RenderFrame(uint64 SampleClock, bool bSeek)
 			{
 				if (rVirtualChannelInfo.m_pVoice)
 					rVirtualChannelInfo.m_pVoice->SetPosition(uint(Event.m_Parameter0));
+				break;
+			}
+			case FModuleEvent::INVERT_SAMPLE_DATA:
+			{
+				InvertSampleData(Event.m_Parameter0, uint(Event.m_Parameter1));
 				break;
 			}
 			default:
@@ -782,4 +795,49 @@ void FModuleAudioPlayer::ProduceVisualizationData(uint64 SampleClock)
 #endif
 
 	m_MutexVisFrames.Unlock();
+}
+
+// ----------------------------------------------------------------
+// Function:	InvertSampleData
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleAudioPlayer::InvertSampleData(const int iSample, const uint iSampleData)
+{
+	const FModuleSong* pSong = m_Replayer.GetSong();
+	const FModuleWaveform* pWaveform = iSample >= 0 && iSample < pSong->GetNumSamples() ? &pSong->GetSample(iSample).m_Waveform : nullptr;
+
+	if (pWaveform != nullptr && iSampleData < pWaveform->GetNumSamples())
+	{
+		FUniquePtr<FModuleWaveform>& rCopy = m_WaveformCopies[pWaveform];
+
+		if (!rCopy.IsValid())
+		{
+			rCopy.Reset(new FModuleWaveform(*pWaveform));
+
+			for (int i = 0; i < m_VoiceGroup->GetNumVoices(); i++)
+				m_VoiceGroup->GetVoice(i).ReplaceWaveform(pWaveform, rCopy.GetPtr());
+		}
+
+		rCopy->InvertSample(iSampleData);
+	}
+}
+
+// ----------------------------------------------------------------
+// Function:	RestoreSampleData
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleAudioPlayer::RestoreSampleData()
+{
+	for (auto It = m_WaveformCopies.GetIterator(); It.IsValid(); ++It)
+		**It = *It.GetKey();
+}
+
+// ----------------------------------------------------------------
+// Function:	GetPlayedWaveform
+// Description:	N/A
+// ----------------------------------------------------------------
+const FModuleWaveform& FModuleAudioPlayer::GetPlayedWaveform(const FModuleWaveform& Waveform) const
+{
+	const auto It = m_WaveformCopies.Find(&Waveform);
+	return It.IsValid() ? **It : Waveform;
 }

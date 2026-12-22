@@ -8,12 +8,53 @@
 #include "mod_waveform.h"
 
 // ----------------------------------------------------------------
+// Function:	FModuleWaveform
+// Description:	N/A
+// ----------------------------------------------------------------
+FModuleWaveform::FModuleWaveform(const FModuleWaveform& Other)
+{
+	*this = Other;
+}
+
+// ----------------------------------------------------------------
 // Function:	~FModuleWaveform
 // Description:	N/A
 // ----------------------------------------------------------------
 FModuleWaveform::~FModuleWaveform()
 {
 	Destroy();
+}
+
+// ----------------------------------------------------------------
+// Function:	operator=
+// Description:	N/A
+// ----------------------------------------------------------------
+FModuleWaveform& FModuleWaveform::operator=(const FModuleWaveform& Other)
+{
+	if (this != &Other)
+	{
+		Destroy();
+
+		// Copy each channel including interpolation padding
+		for (int iChannel = 0; iChannel < 2; iChannel++)
+		{
+			if (Other.m_pPCM[iChannel] != nullptr)
+			{
+				m_pPCM[iChannel] = new int16 [Other.m_nSamples + 2];
+				FMemory::Copy(m_pPCM[iChannel], Other.m_pPCM[iChannel], (Other.m_nSamples + 2) * sizeof(int16));
+			}
+		}
+
+		m_nSamples = Other.m_nSamples;
+		m_LoopStart = Other.m_LoopStart;
+		m_LoopEnd = Other.m_LoopEnd;
+		m_SustainLoopStart = Other.m_SustainLoopStart;
+		m_SustainLoopEnd = Other.m_SustainLoopEnd;
+		m_LoopMode = Other.m_LoopMode;
+		m_SustainLoopMode = Other.m_SustainLoopMode;
+	}
+
+	return *this;
 }
 
 // ----------------------------------------------------------------
@@ -120,6 +161,30 @@ void FModuleWaveform::Destroy()
 	m_pPCM[0] = nullptr;
 	m_pPCM[1] = nullptr;
 	m_nSamples = 0;
+}
+
+// ----------------------------------------------------------------
+// Function:	InvertSample
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleWaveform::InvertSample(const uint iSample)
+{
+	F_ASSERT(iSample < m_nSamples);
+
+	for (int16* pPCM : m_pPCM)
+	{
+		if (pPCM != nullptr)
+		{
+			pPCM[iSample] = int16(pPCM[iSample] ^ 0xFFFF);
+
+			// Padding needed by interpolation
+			if (iSample == m_nSamples - 1)
+			{
+				pPCM[m_nSamples] = pPCM[iSample];
+				pPCM[m_nSamples + 1] = pPCM[iSample];
+			}
+		}
+	}
 }
 
 // ----------------------------------------------------------------

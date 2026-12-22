@@ -33,7 +33,8 @@ struct FModuleEvent
 		VOLUME,							// Volume change. Parameter0 = Volume Left, Parameter1 = Volume Right
 		RESONANT_FILTER,				// Resonant filter change. Parameter0 = Cutoff (0 - 32385) or -1 for off, Parameter1 = Resonance (0 - 127)
 		DIRECTION,						// Play direction change of the voice at the current position. Parameter0 = 1 for backwards, 0 for forwards
-		POSITION						// Position change of a playing voice. Parameter0 = Sample offset
+		POSITION,						// Position change of a playing voice. Parameter0 = Sample offset
+		INVERT_SAMPLE_DATA,				// Invert sample value. Parameter0 = Sample index, Parameter1 = Sample data index
 	};
 
 	LType m_Type;
