@@ -13,7 +13,8 @@
 #include <framework/audio/mod/replayer/mod_load.h>
 #include <framework/audio/mod/replayer/mod_util.h>
 
-constexpr int MOD_MAX_ORDERS = 256;
+constexpr int MOD_MAX_ORDERS		= 256;
+constexpr int MOD_SYNC_CUE_LIMIT	= 0x30;		// 8xx are sync cues when every value is below this
 
 // FT2 maps MOD periods to XM notes across 8 octaves at finetune 0
 constexpr int16 FT2_PERIOD_TABLE[96] = {
@@ -441,6 +442,51 @@ static bool MOD_HasNonPTPeriods(FReader& rStream, int nPatterns)
 	}
 
 	return false;
+}
+
+// ----------------------------------------------------------------
+// Function:	MOD_GetPanningFlags
+// Description:	Returns panning flags controlling 8xx
+// ----------------------------------------------------------------
+static uint32 MOD_GetPanningFlags(FReader& rStream, FModuleSong_PT::LTracker SavedBy, int nSamples, int nChannels, int nPatterns)
+{
+	// Digital Tracker has 4 extra bytes before the patterns
+	const int HeaderSize = SavedBy == FModuleSong_PT::LTracker::DIGITAL_TRACKER ? 1088 : 1084;
+
+	if (!rStream.Seek(FSeekOrigin::BEGIN, nSamples == 15 ? 600 : HeaderSize))
+		return 0;
+
+	int MaxPanning = -1;
+	bool bLeft = false;
+	bool bExtended = false;
+	uint32 Flags = 0;
+
+	for (int i = 0; i < nPatterns * 64 * nChannels; i++)
+	{
+		uint8 aData[4];
+		if (!rStream.ReadNE(aData))
+			break;
+
+		if ((aData[2] & 0xF) == FModuleChannel_PT::EFFECT_SET_PANNING)
+		{
+			const int Param = aData[3];
+
+			MaxPanning = FMax(MaxPanning, Param);
+			bLeft = bLeft || Param < 0x80;
+
+			// Values only slightly above 80 still count as non-extended
+			bExtended = bExtended || (Param > 0x8F && Param != FModuleChannel_PT::PANNING_SURROUND);
+		}
+	}
+
+	// Small 8xx values are sync cues and not panning
+	const bool bUnknownBehavior = SavedBy == FModuleSong_PT::LTracker::DIGITAL_TRACKER || SavedBy == FModuleSong_PT::LTracker::UNKNOWN;
+	if (bUnknownBehavior || (MaxPanning >= MOD_SYNC_CUE_LIMIT && SavedBy != FModuleSong_PT::LTracker::OCTALYSER))
+		Flags |= FModuleChannel_PT::FLAG_ENABLE_PANNING;
+	if (!bLeft || bExtended)
+		Flags |= FModuleChannel_PT::FLAG_FULL_PANNING;
+
+	return Flags;
 }
 
 // ----------------------------------------------------------------
@@ -1061,6 +1107,8 @@ bool FModuleSongLoader::LoadMOD(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 		rSongPT.m_SavedBy = SavedBy;
 		rSongPT.m_Flags = FModuleChannel_PT::GetReplayerFlags(SavedBy);
 
+		if (!bTracks)
+			rSongPT.m_Flags |= MOD_GetPanningFlags(rStream, SavedBy, nSamples, nChannels, nPatterns);
 		if (Preferences.m_bNTSC)
 			rSongPT.m_Flags |= FModuleChannel_PT::FLAG_NTSC_FREQUENCY;
 	}

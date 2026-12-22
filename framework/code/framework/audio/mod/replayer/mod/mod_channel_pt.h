@@ -18,18 +18,21 @@ class FModuleChannel_PT : public FModuleChannel
 	using LTracker = FModuleSong_PT::LTracker;
 
 public:
-	static constexpr int PORTA_PERIOD_MIN	= 113;		// B-3
-	static constexpr int PORTA_PERIOD_MAX	= 856;		// C-1
-	static constexpr int NOTE_PT_MIN		= 12;		// C-1 in the MOD period table
-	static constexpr int NOTE_PT_MAX		= 47;		// B-3 in the MOD period table
+	static constexpr int PORTA_PERIOD_MIN	= 113;			// B-3
+	static constexpr int PORTA_PERIOD_MAX	= 856;			// C-1
+	static constexpr int NOTE_PT_MIN		= 12;			// C-1 in the MOD period table
+	static constexpr int NOTE_PT_MAX		= 47;			// B-3 in the MOD period table
+	static constexpr uint8 PANNING_SURROUND	= 0xA4;			// Surround when FLAG_FULL_PANNING is not set
 
 	// Replayer flags
 	enum : uint32
 	{
 		FLAG_NTSC_FREQUENCY					= F_BIT(0),
-		FLAG_PORTA_LIMITS					= F_BIT(1),	// Portamento stops at the PT note range
-		FLAG_PAULA_LIMITS					= F_BIT(2),	// Paula plays no higher than B-3
-		FLAG_PT_SAMPLE_OFFSET				= F_BIT(3)	// Protracker 9xx adds to the sample start that every trigger uses and only an instrument number resets
+		FLAG_PORTA_LIMITS					= F_BIT(1),		// Portamento stops at the PT note range
+		FLAG_PAULA_LIMITS					= F_BIT(2),		// Paula plays no higher than B-3
+		FLAG_PT_SAMPLE_OFFSET				= F_BIT(3),		// Protracker 9xx adds to the sample start that every trigger uses and only an instrument number resets
+		FLAG_ENABLE_PANNING					= F_BIT(4),		// Enable 8xx panning
+		FLAG_FULL_PANNING					= F_BIT(5),		// 8xx pans with full range 0x00 - 0xFF instead of 0x00 - 0x80
 	};
 
 	// Effects
@@ -142,6 +145,8 @@ private:
 	void InitTremolo(uint8 Speed, uint8 Depth);
 	// Apply tremolo to the volume
 	void UpdateTremolo();
+	// Set panning in the song 8xx range
+	void DoSetPanning(uint8 Param);
 	// Start the note at the offset
 	void DoSampleOffset(int SampleOffset);
 	// Add the offset to the sample start on every 9xx row
@@ -167,7 +172,7 @@ private:
 private:
 	FModuleSequencer_PT* m_pSequencer;
 	int32 m_SampleOffset = 0;
-	int32 m_SampleStart = 0;							// Sample start moved by 9xx with FLAG_PT_SAMPLE_OFFSET
+	int32 m_SampleStart = 0;								// Sample start moved by 9xx with FLAG_PT_SAMPLE_OFFSET
 	int32 m_PatternRepeatStart = 0;
 	int32 m_PatternRepeatCount = -1;
 	int32 m_TonePortaPeriod = 0;

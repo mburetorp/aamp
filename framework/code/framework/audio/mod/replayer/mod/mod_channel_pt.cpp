@@ -303,8 +303,8 @@ void FModuleChannel_PT::InitEffects(FModuleState* pState, int NotePeriod)
 			break;
 
 		case EFFECT_SET_PANNING:
-			if (EffectParam <= 0x80)
-				SetPanning(EffectParam * 255 >> 7);
+			if (HasSongFlag(FLAG_ENABLE_PANNING))
+				DoSetPanning(EffectParam);
 			break;
 
 		case EFFECT_SAMPLE_OFFSET:
@@ -704,6 +704,20 @@ void FModuleChannel_PT::UpdateTremolo()
 	SetVolumeAdd(bNegative ? -Tremolo : Tremolo);
 
 	m_TremoloPosition = (m_TremoloPosition + m_TremoloSpeed) & 63;
+}
+
+// ----------------------------------------------------------------
+// Function:	DoSetPanning
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleChannel_PT::DoSetPanning(uint8 Param)
+{
+	if (HasSongFlag(FLAG_FULL_PANNING))
+		SetPanning(Param);
+	else if (Param == PANNING_SURROUND)
+		SetPanning(128);
+	else
+		SetPanning(FMin(int(Param), 0x80) * 255 >> 7);
 }
 
 // ----------------------------------------------------------------
