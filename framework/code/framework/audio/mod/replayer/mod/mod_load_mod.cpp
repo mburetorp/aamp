@@ -528,7 +528,7 @@ static bool MOD_LoadSample(FReader& rStream, FModuleInstrument& rInstrument, FAr
 // Function:	MOD_ConvertEffect
 // Description:	Convert effects to the Protracker equivalent
 // ----------------------------------------------------------------
-static void MOD_ConvertEffect(FModuleNote& rNote, const MOD_Tracker Tracker, const bool bDxxVolumeSlide)
+static void MOD_ConvertEffect(FModuleNote& rNote, const FModuleTracker TrackerEmulation, const MOD_Tracker Tracker, const bool bDxxVolumeSlide)
 {
 	if (Tracker == MOD_Tracker::ULTIMATE_SOUNDTRACKER)
 	{
@@ -606,6 +606,28 @@ static void MOD_ConvertEffect(FModuleNote& rNote, const MOD_Tracker Tracker, con
 				rNote.m_EffectParam = rNote.GetEffectParamX();
 		}
 	}
+	else if (TrackerEmulation == FModuleTracker::FASTTRACKER_2)
+	{
+		// Drop slides without a speed
+		const int Param = rNote.m_EffectParam;
+		if (rNote.m_Effect == 0x5 && Param == 0)
+		{
+			rNote.m_Effect = 0x3;
+		}
+		else if (rNote.m_Effect == 0x6 && Param == 0)
+		{
+			rNote.m_Effect = 0x4;
+		}
+		else if ((rNote.m_Effect == 0x1 || rNote.m_Effect == 0x2 || rNote.m_Effect == 0xA) && Param == 0)
+		{
+			rNote.m_Effect = 0;
+		}
+		else if (rNote.m_Effect == 0xE && (Param == 0x10 || Param == 0x20 || Param == 0xA0 || Param == 0xB0))
+		{
+			rNote.m_Effect = 0;
+			rNote.m_EffectParam = 0;
+		}
+	}
 }
 
 // ----------------------------------------------------------------
@@ -625,7 +647,7 @@ static FModuleNote MOD_ConvertNote(const uint8 aData[4], uint16 Index, const FMo
 	Note.m_VolumeColumn = 0; // Volume column not used in mod
 	Note.m_Index = Index;
 
-	MOD_ConvertEffect(Note, Tracker, bDxxVolumeSlide);
+	MOD_ConvertEffect(Note, PlaybackMode, Tracker, bDxxVolumeSlide);
 
 	// Convert Amiga periods to notes
 	if (PlaybackMode == FModuleTracker::PROTRACKER)
