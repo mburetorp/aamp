@@ -131,6 +131,10 @@ int AModulePlayerConsoleApp::RunRegressionTests()
 					case FModuleEvent::POSITION:
 						rChannel.m_Tick = Event.m_Parameter0;
 						break;
+					case FModuleEvent::SWAP_SAMPLE:
+					case FModuleEvent::INVERT_SAMPLE_DATA:
+						// Nothing to log for these events
+						break;
 					default:
 						F_BREAKPOINT;
 					}
