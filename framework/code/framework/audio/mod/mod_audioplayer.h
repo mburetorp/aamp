@@ -142,9 +142,9 @@ private:
 	FUniquePtr<FVoiceGroup<FModuleAdlibVoice>> m_AdlibVoiceGroup;
 	FMutex m_Mutex;
 	FMutex m_MutexVisFrames;
-	float m_VolumeDB = 0.0f;
-	float m_SongVolumeDB = 0.0f;
-	float m_AdlibVolumeDB = 0.0f;
+	float32 m_VolumeDB = 0.0f;
+	float32 m_SongVolumeDB = 0.0f;
+	float32 m_AdlibVolumeDB = 0.0f;
 	bool m_bVisualize = false;
 	bool m_bMono = false;
 	bool m_bInterpolation = true;

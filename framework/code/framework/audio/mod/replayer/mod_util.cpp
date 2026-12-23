@@ -103,7 +103,7 @@ const int16 FModuleUtil::MOD_VIBRATO_SINE_TABLE[64] = {
 	-180, -161, -141, -120,  -97,  -74,  -49,  -24
 };
 
-// GUS mixes at a rate that drops with the active voices, of which it counts at least 14
+// GUS mix rate drops with the number of active voices
 constexpr int GUS_MIN_VOICES = 14;
 constexpr uint32 GUS_RATES[19] = { 44100, 41160, 38587, 36317, 34300, 32494, 30870, 29400, 28063, 26843, 25725, 24696, 23746, 22866, 22050, 21289, 20580, 19916, 19293 };
 

@@ -680,7 +680,7 @@ void FModuleChannel_PT::UpdateTremolo()
 // ----------------------------------------------------------------
 void FModuleChannel_PT::DoSampleOffset(int SampleOffset)
 {
-	if (!GetActiveSample() || m_Note.m_NoteNumber == -1)
+	if (GetActiveSample() == nullptr || m_Note.m_NoteNumber == -1)
 		return;
 
 	if (SampleOffset)
@@ -712,7 +712,7 @@ void FModuleChannel_PT::DoSampleOffset(int SampleOffset)
 // ----------------------------------------------------------------
 void FModuleChannel_PT::DoProtrackerSampleOffset(int SampleOffset)
 {
-	if (!GetActiveSample())
+	if (GetActiveSample() == nullptr)
 		return;
 
 	if (SampleOffset)
@@ -831,7 +831,7 @@ int32 FModuleChannel_PT::GetFineTune() const
 	// Set Finetune Command
 	if (m_Note.m_Effect == EFFECT_E_COMMANDS && m_Note.GetEffectParamX() == EFFECT_E_SET_FINETUNE)
 		return m_Note.GetEffectParamY();
-	else if (GetActiveSample())
+	else if (GetActiveSample() != nullptr)
 		return GetActiveSample()->m_FineTune;
 
 	return 0; // ?

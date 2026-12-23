@@ -778,7 +778,7 @@ static FString S3M_GetTrackerName(const S3M_Header& Header, const uint8 aChannel
 	if (FMemory::IsEqual(Header.m_aReserved, "SCLUB2.0", sizeof(Header.m_aReserved)))
 		return "Sound Club 2";
 
-	// PSM2S3M saves as ST3.00 without GUS addresses, which some early 3.00 versions also do
+	// PSM2S3M saves as ST3.00 without GUS addresses
 	if (Hints.m_bPSM2S3M)
 		return "PSM2S3M";
 

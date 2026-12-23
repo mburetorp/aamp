@@ -483,7 +483,7 @@ static bool MOD_LoadSample(FReader& rStream, FModuleInstrument& rInstrument, FAr
 	}
 
 	// Add instrument info
-	if (pInfo)
+	if (pInfo != nullptr)
 	{
 		FString Name(MODSample.m_aName, sizeof(MODSample.m_aName));
 		Name.TrimTrailing();
@@ -1139,7 +1139,7 @@ bool FModuleSongLoader::LoadMOD(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 	}
 
 	// Module info
-	if (pModuleInfo)
+	if (pModuleInfo != nullptr)
 	{
 		pModuleInfo->m_Name = FString(aSongName, SongNameLength);
 		pModuleInfo->m_Format = FStringFormat("MOD (%s)", nSamples == 15 ? "15 samples" : FString(aSignature, aSignature[3] == 0 ? 3 : 4).GetPtr());
