@@ -19,6 +19,17 @@
 #undef SetCurrentDirectory
 
 // ----------------------------------------------------------------
+// Function:	IsFileInUseError
+// Description:	N/A
+// ----------------------------------------------------------------
+static bool IsFileInUseError(DWORD Error)
+{
+	return Error == ERROR_ACCESS_DENIED || Error == ERROR_SHARING_VIOLATION;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// ----------------------------------------------------------------
 // Function:	Walk
 // Description:	N/A
 // ----------------------------------------------------------------
@@ -101,7 +112,17 @@ bool FFileSystem::CopyFile(const FString& SourceFile, const FString& Destination
 // ----------------------------------------------------------------
 bool FFileSystem::RenameFile(const FString& OldFile, const FString& NewFile)
 {
-	return MoveFileExA(OldFile.GetPtr(), NewFile.GetPtr(), MOVEFILE_REPLACE_EXISTING) != 0;
+	bool bRenamed = MoveFileExA(OldFile.GetPtr(), NewFile.GetPtr(), MOVEFILE_REPLACE_EXISTING) != 0;
+
+	// Retry needed in Windows since AV software can block this sporadically
+	constexpr int MAX_RETRIES = 10;
+	for (int i = 0; i < MAX_RETRIES && !bRenamed && IsFileInUseError(GetLastError()); i++)
+	{
+		Sleep(10);
+		bRenamed = MoveFileExA(OldFile.GetPtr(), NewFile.GetPtr(), MOVEFILE_REPLACE_EXISTING) != 0;
+	}
+
+	return bRenamed;
 }
 
 // ----------------------------------------------------------------
