@@ -7,6 +7,19 @@
 #include <framework/audio/mod/replayer/mod_util.h>
 #include "mod_channel_pt.h"
 
+// Amiga plays period 0 as the longest period
+constexpr int PAULA_PERIOD_ZERO = 65536;
+
+// Garbage periods after the Protracker period table
+constexpr int16 PT_ARPEGGIO_OVERFLOW[] = {
+	774, 1800, 2314, 3087, 4113, 4627, 5400, 6426, 6940, 7713, 8739, 9253, 24625, 12851, 13365
+};
+
+// EFx counter steps for each speed
+constexpr uint8 PT_INVERT_LOOP_STEPS[16] = {
+	0, 5, 6, 7, 8, 10, 11, 13, 16, 19, 22, 26, 32, 43, 64, 128
+};
+
 // ----------------------------------------------------------------
 // Function:	FModuleChannel_PT
 // Description:	N/A
@@ -22,11 +35,36 @@ FModuleChannel_PT::FModuleChannel_PT(FModuleSequencer_PT* pSequencer)
 // ----------------------------------------------------------------
 void FModuleChannel_PT::RetrigVoice()
 {
-	// PT starts a note, E9x and EDx at the sample start moved by 9xx
-	if (HasSongFlag(FLAG_PT_SAMPLE_OFFSET))
-		SetTrigPosition(m_SampleStart);
+	// Play loop after the sample end when deferred
+	const FModuleSample* pActiveSample = GetActiveSample();
+	const bool bLoopDeferred = IsLoopDeferred(pActiveSample);
+	SetTrigDeferLoop(bLoopDeferred);
+
+	// Start at the 9xx sample offset
+	if (HasSongFlag(FLAG_SAMPLE_OFFSET_ADD))
+		SetTrigSampleStart();
+
+	ClearPeriodOverride();
+
+	m_bNoteTriggered = true;
 
 	FModuleChannel::RetrigVoice();
+}
+
+// ----------------------------------------------------------------
+// Function:	ApplyMixerChanges
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleChannel_PT::ApplyMixerChanges(FModuleFrame& rFrame)
+{
+	// Add invert sample data events
+	for (const LSampleInversion& Inversion : m_SampleInversions)
+		rFrame.m_Events.PushBack(FModuleEvent(FModuleEvent::INVERT_SAMPLE_DATA, uint8(GetChannel()), uint16(GetVirtualChannel()), Inversion.m_iSample, Inversion.m_Position));
+
+	m_SampleInversions.Clear();
+
+	// Apply super class mixer changes
+	FModuleChannel::ApplyMixerChanges(rFrame);
 }
 
 // ----------------------------------------------------------------
@@ -36,30 +74,61 @@ void FModuleChannel_PT::RetrigVoice()
 void FModuleChannel_PT::ProcessRow(FModuleState* pState, const FModuleNote& Note)
 {
 	m_Note = Note;
+	m_NoteDelayTick = 0;
 
 	// PT resets volume and usually period on tick 0 to end vibrato, arpeggio and tremolo
 	if (!IsPeriodKept())
+	{
 		SetPeriodAdd(0);
+		ClearPeriodOverride();
+	}
 
 	SetVolumeAdd(0);
 
-	// If note is delayed, nothing to do
+	// Delayed note waits for the delay tick
 	if (IsNoteDelay())
+	{
+		// PT keeps the old period until the next write
+		const bool bDelayPeriod = HasSongFlag(FLAG_PT_NOTE_DELAY_PERIOD) && m_Note.m_NoteNumber != -1;
+		if (bDelayPeriod && m_PeriodOverride == 0 && GetPeriod() > 0)
+			m_PeriodOverride = ComputeFinalPeriod();
+
+		// PT loads the instrument on tick 0 while the old sample keeps playing
+		if (HasSongFlag(FLAG_PT_NOTE_DELAY_INSTRUMENT) && m_Note.m_iInstrument != -1)
+		{
+			HandleNewInstrument();
+			ResetInstrument(false);
+		}
+
+		if (bDelayPeriod)
+			SetPeriod(ComputeNotePeriod(m_Note.m_NoteNumber, GetFineTune()));
+
 		return;
+	}
 
 	int NotePeriod = 0;
 
 	// Instrument number
-	if (m_Note.m_iInstrument != -1)
+	const bool bLoadInstrument = m_Note.m_iInstrument != -1 && (pState->GetTick() == 0 || !HasSongFlag(FLAG_PT_NOTE_DELAY_INSTRUMENT));
+	if (bLoadInstrument)
 		HandleNewInstrument();
 
+	// Apply E5x finetune after the instrument and before the note period
+	if (m_Note.m_Effect == EFFECT_E_COMMANDS && m_Note.GetEffectParamX() == EFFECT_E_SET_FINETUNE)
+		m_FineTune = m_Note.GetEffectParamY();
+
 	// Note number
-	if (m_Note.m_NoteNumber != -1 && m_iLastInstrument != -1)
-		NotePeriod = HandleNewNote();
+	bool bTrigger = false;
+	if (m_Note.m_NoteNumber != -1 && (m_iLastInstrument != -1 || HasSongFlag(FLAG_NOTE_WITHOUT_INSTRUMENT)))
+	{
+		// Note after tick 0 is a delayed note
+		NotePeriod = HandleNewNote(pState->GetTick() > 0);
+		bTrigger = !IsTonePortamento();
+	}
 
 	// Reset instrument
-	if (m_Note.m_iInstrument != -1)
-		ResetInstrument();
+	if (bLoadInstrument)
+		ResetInstrument(bTrigger);
 
 	// Effects
 	InitEffects(pState, NotePeriod);
@@ -71,15 +140,26 @@ void FModuleChannel_PT::ProcessRow(FModuleState* pState, const FModuleNote& Note
 // ----------------------------------------------------------------
 void FModuleChannel_PT::ProcessEffects(FModuleState* pState)
 {
+	const int Tick = pState->GetTick();
 	const uint8 Effect = m_Note.m_Effect;
 	const uint8 EffectParam = m_Note.m_EffectParam;
 	const uint8 EffectParamX = EffectParam >> 4;
 	const uint8 EffectParamY = EffectParam & 0xF;
 
+	UpdateInvertLoop();
+
+	// Trigger again when the row repeats
+	if (HasSongFlag(FLAG_PT_PATTERN_DELAY_RETRIG) && m_NoteDelayTick > 0 && pState->GetTick() == m_NoteDelayTick)
+	{
+		SetPeriodAdd(0);
+		RetrigVoice();
+	}
+
 	if (Effect == 0 && EffectParam == 0)
 		return;
 
-	const int Tick = pState->GetTick();
+	if (Effect != EFFECT_E_COMMANDS)
+		ClearPeriodOverride();
 
 	switch (m_Note.m_Effect)
 	{
@@ -96,10 +176,12 @@ void FModuleChannel_PT::ProcessEffects(FModuleState* pState)
 			break;
 
 		case EFFECT_TONE_PORTA:
+			InitTonePorta(0, EffectParam);
 			UpdateTonePorta();
 			break;
 
 		case EFFECT_VIBRATO:
+			InitVibrato(EffectParamX, EffectParamY);
 			UpdateVibrato();
 			break;
 
@@ -114,6 +196,7 @@ void FModuleChannel_PT::ProcessEffects(FModuleState* pState)
 			break;
 
 		case EFFECT_TREMOLO:
+			InitTremolo(EffectParamX, EffectParamY);
 			UpdateTremolo();
 			break;
 
@@ -156,6 +239,11 @@ void FModuleChannel_PT::ProcessEffects(FModuleState* pState)
 				case EFFECT_E_NOTE_DELAY:
 					if (EffectParamY > 0)
 						DoNoteDelay(pState, EffectParamY);
+					break;
+
+				case EFFECT_E_INVERT_LOOP:
+					if (Tick == 0)
+						DoInvertLoop(EffectParamY);
 					break;
 			}
 			break;
@@ -205,20 +293,53 @@ uint32 FModuleChannel_PT::GetReplayerFlags(const LTracker Tracker)
 	switch (Tracker)
 	{
 		case LTracker::PROTRACKER:
+			Flags |= FLAG_PORTA_LIMITS | FLAG_PAULA_LIMITS | FLAG_SAMPLE_OFFSET_ADD;
+			Flags |= FLAG_TONE_PORTA_DIRECTION | FLAG_NOTE_WITHOUT_INSTRUMENT;
+			Flags |= FLAG_PT_PATTERN_DELAY_BREAK | FLAG_PT_PATTERN_DELAY_RETRIG | FLAG_PT_FINETUNE;
+			Flags |= FLAG_PT_NOTE_DELAY_INSTRUMENT | FLAG_PT_NOTE_DELAY_PERIOD;
+			Flags |= FLAG_SAMPLE_SWAP | FLAG_PT_INVERT_LOOP | FLAG_DEFERRED_LOOP;
+			Flags |= FLAG_PT_TREMOLO_RAMP_VIBRATO | FLAG_PT_GLISSANDO;
+			Flags |= FLAG_PORTA_WRAP;
+			Flags |= FLAG_TONE_PORTA_TICK_SPEED | FLAG_VIBRATO_TICK_PARAM;
+			break;
 		case LTracker::SOUNDTRACKER_26:
 		case LTracker::ICETRACKER:
+			Flags |= FLAG_PORTA_LIMITS | FLAG_PAULA_LIMITS | FLAG_SAMPLE_OFFSET_ADD;
+			Flags |= FLAG_TONE_PORTA_DIRECTION | FLAG_NOTE_WITHOUT_INSTRUMENT | FLAG_SAMPLE_SWAP;
+			Flags |= FLAG_DEFERRED_LOOP | FLAG_PORTA_WRAP;
+			Flags |= FLAG_TONE_PORTA_TICK_SPEED | FLAG_VIBRATO_TICK_PARAM;
+			break;
 		case LTracker::NOISETRACKER:
 		case LTracker::HIS_MASTERS_NOISETRACKER:
 		case LTracker::STARTREKKER:
+			Flags |= FLAG_PORTA_LIMITS | FLAG_PAULA_LIMITS | FLAG_SAMPLE_OFFSET_ADD;
+			Flags |= FLAG_TONE_PORTA_DIRECTION | FLAG_SAMPLE_SWAP | FLAG_DEFERRED_LOOP;
+			Flags |= FLAG_TONE_PORTA_TICK_SPEED | FLAG_VIBRATO_TICK_PARAM;
+			break;
 		case LTracker::CHIPTRACKER:
+			Flags |= FLAG_PORTA_LIMITS | FLAG_PAULA_LIMITS | FLAG_SAMPLE_OFFSET_ADD;
+			break;
 		case LTracker::SOUNDTRACKER:
+			Flags |= FLAG_PORTA_LIMITS | FLAG_PAULA_LIMITS | FLAG_SAMPLE_OFFSET_ADD;
+			Flags |= FLAG_ST_SAMPLE_SWAP_LOOP_END;
+			break;
 		case LTracker::OCTALYSER:
+			Flags |= FLAG_PORTA_LIMITS | FLAG_PAULA_LIMITS | FLAG_SAMPLE_OFFSET_ADD;
+			break;
 		case LTracker::DIGITAL_TRACKER:
-		case LTracker::STARTREKKER_8:
-			Flags |= FLAG_PORTA_LIMITS | FLAG_PAULA_LIMITS | FLAG_PT_SAMPLE_OFFSET;
+			Flags |= FLAG_PT_PATTERN_DELAY_BREAK | FLAG_PT_PATTERN_DELAY_RETRIG | FLAG_PT_FINETUNE;
+			Flags |= FLAG_PT_NOTE_DELAY_PERIOD | FLAG_PT_INVERT_LOOP | FLAG_DEFERRED_LOOP;
+			Flags |= FLAG_PT_TREMOLO_RAMP_VIBRATO | FLAG_PT_GLISSANDO;
+			break;
+		case LTracker::UNKNOWN:
+			Flags |= FLAG_PT_PATTERN_DELAY_BREAK | FLAG_PT_PATTERN_DELAY_RETRIG | FLAG_PT_TREMOLO_RAMP_VIBRATO;
+			Flags |= FLAG_PT_GLISSANDO | FLAG_VIBRATO_TICK_PARAM;
 			break;
 		case LTracker::ULTIMATE_SOUNDTRACKER:
-			Flags |= FLAG_PAULA_LIMITS | FLAG_PT_SAMPLE_OFFSET;
+			Flags |= FLAG_PAULA_LIMITS | FLAG_SAMPLE_OFFSET_ADD | FLAG_ST_SAMPLE_SWAP_LOOP_END;
+			break;
+		case LTracker::STARTREKKER_8:
+			Flags |= FLAG_SAMPLE_OFFSET_ADD | FLAG_DEFERRED_LOOP_ALL;
 			break;
 		default:
 			break;
@@ -240,31 +361,55 @@ void FModuleChannel_PT::HandleNewInstrument()
 		SetActiveInstrumentSample(m_iLastInstrument, 0);
 	else
 		ClearActiveInstrumentSample();
+
+	// Update finetune
+	const FModuleSample* pInstrumentSample = GetSampleSafe(m_iLastInstrument);
+	m_FineTune = pInstrumentSample != nullptr ? pInstrumentSample->m_FineTune : 0;
+
+	// EFx only inverts looped samples
+	const FModuleSample* pActiveSample = GetActiveSample();
+	if (pActiveSample != nullptr && pActiveSample->m_LoopMode != FModuleWaveform::LLoopMode::NONE)
+	{
+		m_iInvertSample = m_iLastInstrument;
+		m_InvertPosition = pActiveSample->m_LoopStart;
+	}
+	else
+	{
+		m_iInvertSample = -1;
+	}
 }
 
 // ----------------------------------------------------------------
 // Function:	HandleNewNote
 // Description:	N/A
 // ----------------------------------------------------------------
-int FModuleChannel_PT::HandleNewNote()
+int FModuleChannel_PT::HandleNewNote(bool bDelayed)
 {
 	// Period & Sample
 	const int NotePeriod = ComputeNotePeriod(m_Note.m_NoteNumber, GetFineTune());
 
 	if (!IsTonePortamento())
 	{
+		// PT keeps the vibrato and tremolo positions for a delayed note
+		const bool bRetrigWaveforms = !bDelayed || !IsSavedBy(LTracker::PROTRACKER);
+
 		// Retrig vibrato wave form
-		if (!(m_VibratoControl & 4))
+		if (bRetrigWaveforms && !(m_VibratoControl & 4))
 			m_VibratoPosition = 32;
 
 		// Retrig tremolo wave form
-		if (!(m_TremoloControl & 4))
+		if (bRetrigWaveforms && !(m_TremoloControl & 4))
 			m_TremoloPosition = 32;
 
 		SetPeriod(NotePeriod);
 
+		// Empty sample also counts as a triggered note
+		m_bNoteTriggered = true;
+
 		if (IsValidInstrument(m_iLastInstrument))
 			RetrigVoice();
+		else if (HasSongFlag(FLAG_SAMPLE_SWAP) && m_iLastInstrument != -1)
+			StopVoice();
 	}
 
 	return NotePeriod;
@@ -287,7 +432,7 @@ void FModuleChannel_PT::InitEffects(FModuleState* pState, int NotePeriod)
 	switch (m_Note.m_Effect)
 	{
 		case EFFECT_TONE_PORTA:
-			InitTonePorta(NotePeriod, EffectParam);
+			InitTonePorta(NotePeriod, HasSongFlag(FLAG_TONE_PORTA_TICK_SPEED) ? 0 : EffectParam);
 			break;
 
 		case EFFECT_VOLSLIDE_TONE_PORTA:
@@ -295,11 +440,13 @@ void FModuleChannel_PT::InitEffects(FModuleState* pState, int NotePeriod)
 			break;
 
 		case EFFECT_VIBRATO:
-			InitVibrato(EffectParamX, EffectParamY);
+			if (!HasSongFlag(FLAG_VIBRATO_TICK_PARAM))
+				InitVibrato(EffectParamX, EffectParamY);
 			break;
 
 		case EFFECT_TREMOLO:
-			InitTremolo(EffectParamX, EffectParamY);
+			if (!HasSongFlag(FLAG_VIBRATO_TICK_PARAM))
+				InitTremolo(EffectParamX, EffectParamY);
 			break;
 
 		case EFFECT_SET_PANNING:
@@ -308,8 +455,8 @@ void FModuleChannel_PT::InitEffects(FModuleState* pState, int NotePeriod)
 			break;
 
 		case EFFECT_SAMPLE_OFFSET:
-			if (HasSongFlag(FLAG_PT_SAMPLE_OFFSET))
-				DoProtrackerSampleOffset(int32(EffectParam) << 8);
+			if (HasSongFlag(FLAG_SAMPLE_OFFSET_ADD))
+				DoSampleOffsetAdd(int32(EffectParam) << 8);
 			else
 				DoSampleOffset(int32(EffectParam) << 8);
 			break;
@@ -320,11 +467,16 @@ void FModuleChannel_PT::InitEffects(FModuleState* pState, int NotePeriod)
 
 		case EFFECT_SET_VOLUME:
 			SetVolume(EffectParam);
+			SetVolumeAdd(0);
 			break;
 
 		case EFFECT_PATTERN_BREAK:
-			m_pSequencer->SetPatternBreak(EffectParamX * 10 + EffectParamY);
+		{
+			// Row above 63 goes to row 0
+			const int Row = EffectParamX * 10 + EffectParamY;
+			m_pSequencer->SetPatternBreak(Row <= 63 ? Row : 0);
 			break;
+		}
 
 		case EFFECT_E_COMMANDS:
 			switch (EffectParamX)
@@ -373,6 +525,10 @@ void FModuleChannel_PT::InitEffects(FModuleState* pState, int NotePeriod)
 				case EFFECT_E_PATTERN_DELAY:
 					m_pSequencer->SetPatternDelay(EffectParamY);
 					break;
+
+				case EFFECT_E_INVERT_LOOP:
+					DoInvertLoop(EffectParamY);
+					break;
 			}
 			break;
 
@@ -382,6 +538,8 @@ void FModuleChannel_PT::InitEffects(FModuleState* pState, int NotePeriod)
 				break;
 			if (EffectParam <= 0x1F)
 				pState->SetSpeed(EffectParam);
+			else if (IsSavedBy(LTracker::PROTRACKER))
+				pState->SetNextTempo(EffectParam);	// PT changes the tempo on the next tick
 			else
 				pState->SetTempo(EffectParam);
 			break;
@@ -394,6 +552,9 @@ void FModuleChannel_PT::InitEffects(FModuleState* pState, int NotePeriod)
 // ----------------------------------------------------------------
 int FModuleChannel_PT::ComputeFinalPeriod() const
 {
+	if (m_PeriodOverride > 0)
+		return m_PeriodOverride;
+
 	// Paula limits pitch effects to period 113 but still plays notes above B-3 from other trackers
 	if (HasSongFlag(FLAG_PAULA_LIMITS) && GetPeriod() >= FModuleUtil::MOD_PERIOD_TABLE[GetFineTune()][NOTE_PT_MAX])
 		return FMax(GetPeriod() + GetPeriodAdd(), PORTA_PERIOD_MIN);
@@ -407,6 +568,9 @@ int FModuleChannel_PT::ComputeFinalPeriod() const
 // ----------------------------------------------------------------
 int FModuleChannel_PT::ComputeNotePeriod(int Note, int FineTune) const
 {
+	if (IsSavedBy(LTracker::PROTRACKER))
+		Note = FMax(Note, NOTE_PT_MIN);
+
 	return FModuleUtil::MOD_PERIOD_TABLE[FineTune][Note];
 }
 
@@ -416,49 +580,95 @@ int FModuleChannel_PT::ComputeNotePeriod(int Note, int FineTune) const
 // ----------------------------------------------------------------
 int FModuleChannel_PT::ComputeArpeggioPeriod(int nNotes) const
 {
-	const int16* aPeriods = FModuleUtil::MOD_PERIOD_TABLE[GetFineTune()];
+	const int FineTune = GetFineTune();
 	const int nPeriods = FModuleUtil::MOD_PERIOD_NOTES;
+	const int nNotesPT = NOTE_PT_MAX - NOTE_PT_MIN + 1;
+	const int16* aPeriods = FModuleUtil::MOD_PERIOD_TABLE[FineTune];
 
-	int iNote = 0;
-	while (iNote < nPeriods - 1 && GetPeriod() < aPeriods[iNote])
-		iNote++;
+	if (IsSavedBy(LTracker::PROTRACKER))
+	{
+		// Negative 16 bit period matches no note
+		if (int16(GetPeriod()) < 0)
+			return GetPeriod();
 
-	return aPeriods[FMin(iNote + nNotes, nPeriods - 1)];
+		// Arpeggio past B-3 reads into the next finetune
+		int iNotePT = 0;
+		while (iNotePT < nNotesPT && GetPeriod() < aPeriods[NOTE_PT_MIN + iNotePT])
+			iNotePT++;
+
+		const int iStep = iNotePT + nNotes;
+		if (iStep < nNotesPT)
+			return aPeriods[NOTE_PT_MIN + iStep];
+		else if (iStep == nNotesPT)
+			return PAULA_PERIOD_ZERO;
+		else if (FineTune < 15)
+			return FModuleUtil::MOD_PERIOD_TABLE[FineTune + 1][NOTE_PT_MIN + iStep - nNotesPT - 1];
+
+		return PT_ARPEGGIO_OVERFLOW[iStep - nNotesPT - 1];
+	}
+	else
+	{
+		int iNote = 0;
+		while (iNote < nPeriods - 1 && GetPeriod() < aPeriods[iNote])
+			iNote++;
+
+		return aPeriods[FMin(iNote + nNotes, nPeriods - 1)];
+	}
 }
 
 // ----------------------------------------------------------------
 // Function:	ResetInstrument
 // Description:	N/A
 // ----------------------------------------------------------------
-void FModuleChannel_PT::ResetInstrument()
+void FModuleChannel_PT::ResetInstrument(bool bTrigger)
 {
 	SetVolumeAdd(0);
 
-	if (GetActiveSample())
-		SetVolume(GetActiveSample()->m_Volume);
+	const FModuleSample* pSample = GetSampleSafe(m_iLastInstrument);
+	if (pSample != nullptr)
+		SetVolume(pSample->m_Volume);
 
-	if (!IsValidInstrument(m_iLastInstrument))
+	if (!bTrigger && HasSongFlag(FLAG_SAMPLE_SWAP | FLAG_ST_SAMPLE_SWAP_LOOP_END))
+		SwapSample();
+	else if (!IsValidInstrument(m_iLastInstrument))
 		StopVoice();
 }
 
 // ----------------------------------------------------------------
-// Function:	RaisePeriod
+// Function:	SwapSample
 // Description:	N/A
 // ----------------------------------------------------------------
-void FModuleChannel_PT::RaisePeriod(int Delta)
+void FModuleChannel_PT::SwapSample()
 {
-	F_ASSERT(Delta >= 0);
-	SetPeriod(GetPeriod() + Delta);
+	if (m_bNoteTriggered)
+	{
+		const FModuleSample* pSample = GetActiveSample();
+		if (HasSongFlag(FLAG_SAMPLE_SWAP) || pSample == nullptr || pSample->m_LoopMode == FModuleWaveform::LLoopMode::NONE)
+			QueueSampleSwap();
+	}
 }
 
 // ----------------------------------------------------------------
-// Function:	LowerPeriod
+// Function:	ClearPeriodOverride
 // Description:	N/A
 // ----------------------------------------------------------------
-void FModuleChannel_PT::LowerPeriod(int Delta)
+void FModuleChannel_PT::ClearPeriodOverride()
 {
-	F_ASSERT(Delta >= 0);
-	SetPeriod(FMax(1, GetPeriod() - Delta));
+	if (m_PeriodOverride > 0)
+	{
+		m_PeriodOverride = 0;
+		FlagMixerChange(F_MOD_MIXERCHANGE_PERIOD);
+	}
+}
+
+// ----------------------------------------------------------------
+// Function:	SetPortaPeriod
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleChannel_PT::SetPortaPeriod(int Period)
+{
+	SetPeriod(Period);
+	SetPeriodAdd((Period & 0xFFF) - Period);
 }
 
 // ----------------------------------------------------------------
@@ -467,6 +677,8 @@ void FModuleChannel_PT::LowerPeriod(int Delta)
 // ----------------------------------------------------------------
 void FModuleChannel_PT::DoVolumeSlide(int UpSpeed, int DownSpeed)
 {
+	SetVolumeAdd(0);
+
 	if (UpSpeed)
 		SetVolume(GetVolume() + UpSpeed);
 	else
@@ -480,14 +692,24 @@ void FModuleChannel_PT::DoVolumeSlide(int UpSpeed, int DownSpeed)
 void FModuleChannel_PT::DoPortaUp(int Speed)
 {
 	SetPeriodAdd(0);
+	ClearPeriodOverride();
 
 	if (GetPeriod() == 0)
 		return;
 
-	if (HasSongFlag(FLAG_PORTA_LIMITS) && GetPeriod() >= PORTA_PERIOD_MIN)
+	if (HasSongFlag(FLAG_PORTA_WRAP))
+	{
+		const int Period = (GetPeriod() - Speed) & 0xFFFF;
+		SetPortaPeriod((Period & 0xF000) | FMax(Period & 0xFFF, PORTA_PERIOD_MIN));
+	}
+	else if (HasSongFlag(FLAG_PORTA_LIMITS) && GetPeriod() >= PORTA_PERIOD_MIN)
+	{
 		SetPeriod(FMax(GetPeriod() - Speed, PORTA_PERIOD_MIN));
+	}
 	else
-		LowerPeriod(Speed);
+	{
+		SetPeriod(FMax(1, GetPeriod() - Speed));
+	}
 }
 
 // ----------------------------------------------------------------
@@ -497,15 +719,25 @@ void FModuleChannel_PT::DoPortaUp(int Speed)
 void FModuleChannel_PT::DoPortaDown(int Speed)
 {
 	SetPeriodAdd(0);
+	ClearPeriodOverride();
 
 	if (GetPeriod() == 0)
 		return;
 
-	// PT stops at C-1 but a note below it from another tracker slides on
-	if (HasSongFlag(FLAG_PORTA_LIMITS) && GetPeriod() <= PORTA_PERIOD_MAX)
+	if (HasSongFlag(FLAG_PORTA_WRAP))
+	{
+		const int Period = (GetPeriod() + Speed) & 0xFFFF;
+		SetPortaPeriod((Period & 0xF000) | FMin(Period & 0xFFF, PORTA_PERIOD_MAX));
+	}
+	else if (HasSongFlag(FLAG_PORTA_LIMITS) && GetPeriod() <= PORTA_PERIOD_MAX)
+	{
+		// Notes below C-1 slide without a limit
 		SetPeriod(FMin(GetPeriod() + Speed, PORTA_PERIOD_MAX));
+	}
 	else
-		RaisePeriod(Speed);
+	{
+		SetPeriod(GetPeriod() + Speed);
+	}
 }
 
 // ----------------------------------------------------------------
@@ -515,7 +747,18 @@ void FModuleChannel_PT::DoPortaDown(int Speed)
 void FModuleChannel_PT::InitTonePorta(int NotePeriod, uint8 Speed)
 {
 	if (NotePeriod)
-		m_TonePortaPeriod = NotePeriod;
+	{
+		m_TonePortaPeriod = NotePeriod & 0xFFFF;
+
+		if (HasSongFlag(FLAG_TONE_PORTA_DIRECTION))
+		{
+			const int Period = GetTonePortaPeriod();
+			m_bTonePortaLower = Period > m_TonePortaPeriod;
+
+			if (Period == m_TonePortaPeriod)
+				m_TonePortaPeriod = 0;
+		}
+	}
 
 	if (Speed)
 		m_TonePortaSpeed = Speed;
@@ -530,24 +773,23 @@ void FModuleChannel_PT::UpdateTonePorta()
 	if (m_TonePortaPeriod == 0)
 		return;
 
-	if (GetPeriod() < m_TonePortaPeriod)
-	{
-		RaisePeriod(m_TonePortaSpeed);
+	const int Period = GetTonePortaPeriod();
+	const bool bLower = HasSongFlag(FLAG_TONE_PORTA_DIRECTION) ? m_bTonePortaLower : Period >= m_TonePortaPeriod;
+	const int NewPeriod = bLower ? FMax(1, Period - m_TonePortaSpeed) : Period + m_TonePortaSpeed;
 
-		if (GetPeriod() < m_TonePortaPeriod)
-			return;
+	if (bLower ? NewPeriod <= m_TonePortaPeriod : NewPeriod >= m_TonePortaPeriod)
+	{
+		SetPeriod(m_TonePortaPeriod);
+		m_TonePortaPeriod = 0;
 	}
 	else
 	{
-		LowerPeriod(m_TonePortaSpeed);
-
-		if (GetPeriod() > m_TonePortaPeriod)
-			return;
+		SetPeriod(NewPeriod & 0xFFFF);
 	}
 
-	// PT forgets the target once it is reached, so a later 3xx without a note does nothing
-	SetPeriod(m_TonePortaPeriod);
-	m_TonePortaPeriod = 0;
+	// Glissando plays only semitones
+	const bool bGlissando = HasSongFlag(FLAG_PT_GLISSANDO) && m_GlissandoControl > 0;
+	SetPeriodAdd(bGlissando ? ComputeArpeggioPeriod(0) - GetPeriod() : 0);
 }
 
 // ----------------------------------------------------------------
@@ -570,7 +812,10 @@ void FModuleChannel_PT::DoRetrig(int Interval, int Tick)
 void FModuleChannel_PT::DoNoteCut(int Delay, int CurrentTick)
 {
 	if (CurrentTick == Delay)
+	{
 		SetVolume(0);
+		SetVolumeAdd(0);
+	}
 }
 
 // ----------------------------------------------------------------
@@ -583,7 +828,11 @@ void FModuleChannel_PT::DoNoteDelay(FModuleState* pState, int Delay)
 	{
 		m_Note.m_Effect = 0;
 		m_Note.m_EffectParam = 0;
+
 		ProcessRow(pState, m_Note);
+
+		if (m_Note.m_NoteNumber != -1)
+			m_NoteDelayTick = uint8(Delay);
 	}
 }
 
@@ -593,9 +842,6 @@ void FModuleChannel_PT::DoNoteDelay(FModuleState* pState, int Delay)
 // ----------------------------------------------------------------
 void FModuleChannel_PT::DoArpeggio(int Tick)
 {
-	if (!GetActiveSample())
-		return;
-
 	const int Note0 = m_Note.GetEffectParamX();
 	const int Note1 = m_Note.GetEffectParamY();
 
@@ -689,11 +935,15 @@ void FModuleChannel_PT::UpdateTremolo()
 			break;
 
 		case 1: // Ramp down
-			// PT flips the ramp from the vibrato position, which is a bug that is not emulated
+		{
 			Tremolo = (m_TremoloPosition & 31) << 3;
-			if (bNegative)
+
+			// PT takes the ramp half from the vibrato position
+			const uint8 HalfPosition = HasSongFlag(FLAG_PT_TREMOLO_RAMP_VIBRATO) ? m_VibratoPosition : m_TremoloPosition;
+			if (HalfPosition < 32)
 				Tremolo = 255 - Tremolo;
 			break;
+		}
 
 		default: // Square
 			Tremolo = 255;
@@ -732,18 +982,7 @@ void FModuleChannel_PT::DoSampleOffset(int SampleOffset)
 	if (SampleOffset)
 		m_SampleOffset = SampleOffset;
 
-	// Stop if >= Loop End
-	if (GetActiveSample()->m_LoopMode != FModuleWaveform::LLoopMode::NONE)
-	{
-		if (m_SampleOffset >= GetActiveSample()->m_LoopEnd)
-		{
-			StopVoice();
-			return;
-		}
-	}
-
-	// Stop if >= Data Length
-	if (m_SampleOffset >= GetActiveSample()->m_nSamples)
+	if (m_SampleOffset >= GetSamplePlayEnd(*GetActiveSample()))
 	{
 		StopVoice();
 		return;
@@ -753,10 +992,10 @@ void FModuleChannel_PT::DoSampleOffset(int SampleOffset)
 }
 
 // ----------------------------------------------------------------
-// Function:	DoProtrackerSampleOffset
+// Function:	DoSampleOffsetAdd
 // Description:	N/A
 // ----------------------------------------------------------------
-void FModuleChannel_PT::DoProtrackerSampleOffset(int SampleOffset)
+void FModuleChannel_PT::DoSampleOffsetAdd(int SampleOffset)
 {
 	if (GetActiveSample() == nullptr)
 		return;
@@ -764,37 +1003,41 @@ void FModuleChannel_PT::DoProtrackerSampleOffset(int SampleOffset)
 	if (SampleOffset)
 		m_SampleOffset = SampleOffset;
 
-	if (m_Note.m_NoteNumber == -1)
-	{
-		AddSampleOffset();
-		return;
-	}
-
-	if (!AddSampleOffset())
-	{
-		StopVoice();
-		return;
-	}
-
-	// PT reapplies the offset after triggering and doubles it for the next start
-	SetTrigPosition(m_SampleStart);
 	AddSampleOffset();
+
+	if (m_Note.m_NoteNumber != -1)
+	{
+		SetTrigSampleStart();
+		AddSampleOffset();
+	}
 }
 
 // ----------------------------------------------------------------
 // Function:	AddSampleOffset
-// Description:	Move the sample start by the offset if it stays before loop end or data length
+// Description:	N/A
 // ----------------------------------------------------------------
-bool FModuleChannel_PT::AddSampleOffset()
+void FModuleChannel_PT::AddSampleOffset()
+{
+	m_SampleStart = FMin(m_SampleStart + m_SampleOffset, GetSamplePlayEnd(*GetActiveSample()));
+}
+
+// ----------------------------------------------------------------
+// Function:	SetTrigSampleStart
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleChannel_PT::SetTrigSampleStart()
 {
 	const FModuleSample* pSample = GetActiveSample();
-	const int32 End = pSample->m_LoopMode != FModuleWaveform::LLoopMode::NONE ? pSample->m_LoopEnd : pSample->m_nSamples;
-	if (m_SampleStart + m_SampleOffset >= End)
-		return false;
 
-	m_SampleStart += m_SampleOffset;
-
-	return true;
+	if (pSample != nullptr && m_SampleStart >= GetSamplePlayEnd(*pSample) && pSample->m_LoopMode != FModuleWaveform::LLoopMode::NONE)
+	{
+		SetTrigPosition(pSample->m_LoopStart);
+		SetTrigDeferLoop(false);
+	}
+	else
+	{
+		SetTrigPosition(m_SampleStart);
+	}
 }
 
 // ----------------------------------------------------------------
@@ -820,6 +1063,42 @@ void FModuleChannel_PT::DoPatternRepeat(FModuleState* pState, int Count)
 
 		// Start stays set after the loop ends as in PT
 		--m_PatternRepeatCount;
+	}
+}
+
+// ----------------------------------------------------------------
+// Function:	DoInvertLoop
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleChannel_PT::DoInvertLoop(const int Speed)
+{
+	if (HasSongFlag(FLAG_PT_INVERT_LOOP))
+	{
+		m_InvertSpeed = uint8(Speed);
+		UpdateInvertLoop();
+	}
+}
+
+// ----------------------------------------------------------------
+// Function:	UpdateInvertLoop
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleChannel_PT::UpdateInvertLoop()
+{
+	m_InvertDelay += PT_INVERT_LOOP_STEPS[m_InvertSpeed];
+
+	if (m_InvertDelay >= 128)
+	{
+		m_InvertDelay = 0;
+
+		const FModuleSample* pSample = GetSampleSafe(m_iInvertSample);
+		if (pSample != nullptr)
+		{
+			if (++m_InvertPosition >= pSample->m_LoopEnd)
+				m_InvertPosition = pSample->m_LoopStart;
+
+			m_SampleInversions.PushBack({ m_iInvertSample, m_InvertPosition });
+		}
 	}
 }
 
@@ -869,11 +1148,45 @@ bool FModuleChannel_PT::IsPeriodKept() const
 }
 
 // ----------------------------------------------------------------
+// Function:	IsLoopDeferred
+// Description:	N/A
+// ----------------------------------------------------------------
+bool FModuleChannel_PT::IsLoopDeferred(const FModuleSample* pSample) const
+{
+	if (pSample == nullptr || pSample->m_LoopMode == FModuleWaveform::LLoopMode::NONE)
+		return false;
+
+	return HasSongFlag(FLAG_DEFERRED_LOOP_ALL) || (HasSongFlag(FLAG_DEFERRED_LOOP) && pSample->m_LoopStart == 0);
+}
+
+// ----------------------------------------------------------------
+// Function:	GetTonePortaPeriod
+// Description:	N/A
+// ----------------------------------------------------------------
+int32 FModuleChannel_PT::GetTonePortaPeriod() const
+{
+	return HasSongFlag(FLAG_PORTA_WRAP) ? int16(GetPeriod()) : GetPeriod();
+}
+
+// ----------------------------------------------------------------
+// Function:	GetSamplePlayEnd
+// Description:	N/A
+// ----------------------------------------------------------------
+int32 FModuleChannel_PT::GetSamplePlayEnd(const FModuleSample& Sample) const
+{
+	const bool bLoopEnd = Sample.m_LoopMode != FModuleWaveform::LLoopMode::NONE && !IsLoopDeferred(&Sample);
+	return bLoopEnd ? Sample.m_LoopEnd : Sample.m_nSamples;
+}
+
+// ----------------------------------------------------------------
 // Function:	GetFineTune
 // Description:	N/A
 // ----------------------------------------------------------------
 int32 FModuleChannel_PT::GetFineTune() const
 {
+	if (HasSongFlag(FLAG_PT_FINETUNE))
+		return m_FineTune;
+
 	// Set Finetune Command
 	if (m_Note.m_Effect == EFFECT_E_COMMANDS && m_Note.GetEffectParamX() == EFFECT_E_SET_FINETUNE)
 		return m_Note.GetEffectParamY();
@@ -881,4 +1194,15 @@ int32 FModuleChannel_PT::GetFineTune() const
 		return GetActiveSample()->m_FineTune;
 
 	return 0; // ?
+}
+
+// ----------------------------------------------------------------
+// Function:	GetSampleSafe
+// Description:	N/A
+// ----------------------------------------------------------------
+const FModuleSample* FModuleChannel_PT::GetSampleSafe(const int iSample) const
+{
+	const FModuleSong_PT* pSong = GetSong();
+
+	return iSample >= 0 && iSample < pSong->GetNumSamples() ? &pSong->GetSample(iSample) : nullptr;
 }

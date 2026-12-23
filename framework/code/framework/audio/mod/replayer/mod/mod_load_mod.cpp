@@ -553,6 +553,38 @@ static bool MOD_IsAmigaSampleData(FReader& rStream, int nPatterns)
 }
 
 // ----------------------------------------------------------------
+// Function:	MOD_GetMinLoopLength
+// Description:	Returns the minimum loop length in words
+// ----------------------------------------------------------------
+static int MOD_GetMinLoopLength(FModuleSong_PT::LTracker SavedBy, int nChannels, int LoopStart, int Length)
+{
+	using LTracker = FModuleSong_PT::LTracker;
+
+	// 1 word loop at word 1 is likely a one shot from another tracker
+	const bool bOneShot = LoopStart == 1 && Length > 2;
+	const int PaulaMinLoopLength = LoopStart > 0 && LoopStart < Length && !bOneShot ? 1 : 2;
+
+	switch (SavedBy)
+	{
+		case LTracker::PROTRACKER:
+		case LTracker::NOISETRACKER:
+		case LTracker::HIS_MASTERS_NOISETRACKER:
+		case LTracker::SOUNDTRACKER_26:
+		case LTracker::ICETRACKER:
+		case LTracker::STARTREKKER:
+			return PaulaMinLoopLength;
+		// Soundtracker would play only the short loop
+		case LTracker::ULTIMATE_SOUNDTRACKER:
+		case LTracker::SOUNDTRACKER:
+			return 3;
+		default:
+			break;
+	}
+
+	return LoopStart > 0 || nChannels > 4 ? 2 : 3;
+}
+
+// ----------------------------------------------------------------
 // Function:	MOD_GetLoopStart
 // Description:	Returns the loop start in samples and corrects for
 //				loop start stored as bytes rather than words
@@ -573,7 +605,7 @@ static int MOD_GetLoopStart(const MOD_Sample& Sample, bool bLoopStartInBytes)
 // Function:	MOD_LoadSample
 // Description:	N/A
 // ----------------------------------------------------------------
-static bool MOD_LoadSample(FReader& rStream, FModuleInstrument& rInstrument, FArray<FUniquePtr<FModuleSample>>& rSamples, const FModuleSong_PT::LTracker SavedBy, FModuleInfo* pInfo)
+static bool MOD_LoadSample(FReader& rStream, FModuleInstrument& rInstrument, FArray<FUniquePtr<FModuleSample>>& rSamples, const FModuleSong_PT::LTracker SavedBy, const int nChannels, FModuleInfo* pInfo)
 {
 	using LTracker = FModuleSong_PT::LTracker;
 
@@ -635,9 +667,13 @@ static bool MOD_LoadSample(FReader& rStream, FModuleInstrument& rInstrument, FAr
 	if (rSample.m_LoopEnd > rSample.m_nSamples)
 		rSample.m_LoopEnd = rSample.m_nSamples;
 
-	if (MODSample.m_LoopLength > 2)
+	if (MODSample.m_LoopLength >= MOD_GetMinLoopLength(SavedBy, nChannels, MODSample.m_LoopStart, MODSample.m_Length))
 		rSample.m_LoopMode = FModuleWaveform::LLoopMode::FORWARD;
 	else
+		rSample.m_LoopMode = FModuleWaveform::LLoopMode::NONE;
+
+	// 8 channel StarTrekker plays no loop that starts at 0
+	if (SavedBy == LTracker::STARTREKKER_8 && rSample.m_LoopStart == 0)
 		rSample.m_LoopMode = FModuleWaveform::LLoopMode::NONE;
 
 	return true;
@@ -778,8 +814,18 @@ static FModuleNote MOD_ConvertNote(const uint8 aData[4], uint16 Index, const FMo
 		{
 			int8 NoteNumber = -1;
 
-			// Reverse-search in the lookup table
-			for (int8 k = 0; k < FModuleUtil::MOD_PERIOD_NOTES; k++)
+			// PT plays a period between two notes as the higher note
+			if (SavedBy == FModuleSong_PT::LTracker::PROTRACKER)
+			{
+				for (int8 k = 0; NoteNumber == -1 && k <= FModuleChannel_PT::NOTE_PT_MAX; k++)
+				{
+					if (Period >= FModuleUtil::MOD_PERIOD_TABLE[0][k])
+						NoteNumber = k;
+				}
+			}
+
+			// Find nearest note
+			for (int8 k = 0; NoteNumber == -1 && k < FModuleUtil::MOD_PERIOD_NOTES; k++)
 			{
 				if (Period >= FModuleUtil::MOD_PERIOD_TABLE[3][k] && Period < FModuleUtil::MOD_PERIOD_TABLE[15 - 4][k])
 				{
@@ -929,6 +975,42 @@ static bool MOD_LoadPatterns(FReader& rStream, FArray<FModulePattern>& rPatterns
 		FLog::Warning("MOD: No matching note found for period '%d' (%i times)", It.GetKey(), *It);
 
 	return true;
+}
+
+// ----------------------------------------------------------------
+// Function:	MOD_HasSampleSwaps
+// Description:	Returns true if the module is considered to use sample swaps
+// ----------------------------------------------------------------
+static bool MOD_HasSampleSwaps(const FArray<FModulePattern>& Patterns, const int nChannels)
+{
+	constexpr int MIN_SWAP_COUNT = 4;
+
+	for (const FModulePattern& Pattern : Patterns)
+	{
+		uint8 aSwapCount[F_MOD_MAX_CHANNELS] = {};
+		int16 aLastInstrument[F_MOD_MAX_CHANNELS];
+		for (int16& rLastInstrument : aLastInstrument)
+			rLastInstrument = -1;
+
+		for (const FModuleNote& Note : Pattern.GetNotes())
+		{
+			const int iChannel = Note.m_Index % nChannels;
+			if (Note.m_NoteNumber == -1 && Note.m_iInstrument != -1)
+			{
+				if (aLastInstrument[iChannel] != -1 && aLastInstrument[iChannel] != Note.m_iInstrument && ++aSwapCount[iChannel] >= MIN_SWAP_COUNT)
+					return true;
+			}
+			else if (Note.m_NoteNumber != -1)
+			{
+				aSwapCount[iChannel] = 0;
+			}
+
+			if (Note.m_iInstrument != -1)
+				aLastInstrument[iChannel] = Note.m_iInstrument;
+		}
+	}
+
+	return false;
 }
 
 // ----------------------------------------------------------------
@@ -1131,11 +1213,14 @@ bool FModuleSongLoader::LoadMOD(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 
 		for (int i = 0; i < rSong.m_Instruments.GetNum(); i++)
 		{
-			if (!MOD_LoadSample(rStream, *rSong.m_Instruments[i], rSong.m_Samples, SavedBy, pModuleInfo))
+			if (!MOD_LoadSample(rStream, *rSong.m_Instruments[i], rSong.m_Samples, SavedBy, nChannels, pModuleInfo))
 				return false;
 
 			rSong.m_Instruments[i]->m_bValid = rSong.m_Instruments[i]->GetSample(0).m_bValid;
 		}
+
+		// Replayer uses the instrument index as sample index
+		F_ASSERT(rSong.GetNumSamples() == rSong.GetNumInstruments());
 	}
 
 	// ChipTracker writes the signature before the song length
@@ -1254,6 +1339,10 @@ bool FModuleSongLoader::LoadMOD(FUniquePtr<FModuleSong>& rResult, FReader& rStre
 		// Load patterns
 		if (!MOD_LoadPatterns(rStream, rSong.m_Patterns, nChannels, TrackerEmulation, SavedBy, bDxxVolumeSlide))
 			return false;
+
+		// Detect sample swaps when the tracker behavior is unknown
+		if ((SavedBy == LTracker::DIGITAL_TRACKER || SavedBy == LTracker::UNKNOWN) && MOD_HasSampleSwaps(rSong.m_Patterns, nChannels))
+			static_cast<FModuleSong_PT&>(rSong).m_Flags |= FModuleChannel_PT::FLAG_SAMPLE_SWAP;
 	}
 
 	// Load sample data

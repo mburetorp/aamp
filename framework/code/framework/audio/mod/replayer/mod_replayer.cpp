@@ -19,7 +19,7 @@ F_ASSERT_STATIC(std::is_trivially_destructible_v<FModuleState>);
 void FModuleState::ResetSong(const FModuleSong* pSong)
 {
 	m_pSong = pSong;
-	SetTempo(pSong->GetInitialTempo());
+	m_NextTempo = 0;
 	m_Speed = pSong->GetInitialSpeed();
 	m_ExtraTicks = 0;
 
@@ -36,6 +36,8 @@ void FModuleState::ResetSong(const FModuleSong* pSong)
 	m_bSectionEnded = false;
 	m_SectionLength = FDuration();
 	m_OrderLength = FDuration();
+
+	SetTempo(pSong->GetInitialTempo());
 }
 
 // ----------------------------------------------------------------
@@ -46,6 +48,9 @@ void FModuleState::ResetTick()
 {
 	m_GlobalMixerChanges = 0;
 	m_ProcessedRow = -1;
+
+	if (m_NextTempo > 0)
+		SetTempo(FExchange(m_NextTempo, 0));
 }
 
 // ----------------------------------------------------------------

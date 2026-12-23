@@ -38,8 +38,9 @@ bool FModuleSequencer_PT::ResetRow()
 
 	if (m_bPatternBreak)
 	{
+		const bool bSkipRow = m_bPatternDelayRow && m_pSong->HasFlag(FModuleChannel_PT::FLAG_PT_PATTERN_DELAY_BREAK);
 		const int iOrder = m_PatternBreakOrder >= 0 ? m_PatternBreakOrder : m_pState->GetOrder() + 1;
-		bMoved = m_pState->SetOrder(iOrder, m_PatternBreakRow);
+		bMoved = m_pState->SetOrder(iOrder, bSkipRow ? m_PatternBreakRow + 1 : m_PatternBreakRow);
 	}
 
 	if (m_PatternRepeatPos >= 0)
@@ -49,6 +50,7 @@ bool FModuleSequencer_PT::ResetRow()
 	}
 
 	m_bPatternBreak = false;
+	m_bPatternDelayRow = false;
 	m_PatternBreakRow = 0;
 	m_PatternRepeatPos = -1;
 	m_PatternBreakOrder = -1;

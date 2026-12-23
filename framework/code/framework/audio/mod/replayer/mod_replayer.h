@@ -78,6 +78,8 @@ public:
 
 	// Set the tempo in BPM with a fraction in 1/256 BPM
 	void SetTempo(int Tempo, int Fraction = 0) { m_Tempo = Tempo << 8 | Fraction; }
+	// Set the tempo in BPM from the next tick
+	void SetNextTempo(int Tempo) { m_NextTempo = Tempo; }
 	// Set the speed in ticks per row
 	void SetSpeed(int Speed) { m_Speed = Speed; }
 	// Add ticks to the playing row
@@ -148,6 +150,7 @@ private:
 	const FModuleSong* m_pSong = nullptr;
 
 	int m_Tempo = 0;									// BPM with 8 fraction bits
+	int m_NextTempo = 0;								// BPM from the next tick, 0 for no change
 	int m_Speed = 0;									// Ticks per row
 	int m_ExtraTicks = 0;								// Ticks added to the current row (S6x in IT)
 	int m_Flags = 0;									// State flags

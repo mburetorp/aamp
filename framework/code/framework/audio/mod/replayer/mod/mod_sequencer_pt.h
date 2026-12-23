@@ -31,7 +31,7 @@ public:
 	// Jump back to a row of the pattern after the current row
 	void SetPatternRepeatPos(int Row) { m_PatternRepeatPos = Row; }
 	// Repeat the current row a number of times after it has played
-	void SetPatternDelay(int Delay) { m_PatternDelay = Delay; }
+	void SetPatternDelay(int Delay) { m_PatternDelay = Delay; m_bPatternDelayRow = Delay > 0; }
 
 	// Returns the song
 	const FModuleSong_PT* GetSong() const { return m_pSong; }
@@ -42,4 +42,5 @@ private:
 	int32 m_PatternBreakOrder = -1;		// Order a jump on the current row goes to, -1 for the next order
 	int32 m_PatternRepeatPos = -1;		// Row a pattern loop on the current row jumps back to, -1 for none
 	bool m_bPatternBreak = false;		// Used both for break and jump
+	bool m_bPatternDelayRow = false;	// Current row has a pattern delay
 };

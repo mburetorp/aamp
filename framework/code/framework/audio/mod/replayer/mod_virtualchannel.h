@@ -47,7 +47,7 @@ public:
 	// Flag that a specific mixer state has changed
 	void FlagMixerChange(int Flags) { m_MixerChanges |= Flags; }
 	// Apply mixer changes to frame
-	void ApplyMixerChanges(FModuleFrame& rFrame);
+	virtual void ApplyMixerChanges(FModuleFrame& rFrame);
 
 	// Set muted on/off
 	void SetMuted(bool);
