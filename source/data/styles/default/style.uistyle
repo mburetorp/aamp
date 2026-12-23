@@ -212,7 +212,8 @@
 	//
 	"Playlist.Item":
 	{
-		"Padding": "4, 0, 4, 0"
+		"MinHeight": int "19",
+		"Padding": "4, 0, 4, 1"
 	},
 	"Playlist.Item.Playing":
 	{

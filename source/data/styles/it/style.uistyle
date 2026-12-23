@@ -225,10 +225,13 @@
 	//
 	"Playlist.Item":
 	{
+		"MinHeight": int "0",
+		"Padding": "4, 0, 4, 0",
 		"TextColor": "Content"
 	},
 	"Playlist.Item.Playing":
 	{
+		join: "Playlist.Item",
 		"Brush": "Playlist.Item.Playing",
 		"TextColor": "TextPlaying"
 	},

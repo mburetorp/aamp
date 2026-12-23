@@ -116,6 +116,7 @@
 	"Playlist.Item":
 	{
 		"FixedHeight": int "14",
+		"MinHeight": int "0",
 		"Padding": "4, 1pt, 4, 1pt",
 		"Font": "Thin",
 		"TextColor": "Content",
