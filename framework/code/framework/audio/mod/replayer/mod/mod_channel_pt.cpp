@@ -83,7 +83,9 @@ void FModuleChannel_PT::ProcessRow(FModuleState* pState, const FModuleNote& Note
 		ClearPeriodOverride();
 	}
 
-	SetVolumeAdd(0);
+	// Octalyser keeps the tremolo volume until the volume changes
+	if (!IsSavedBy(LTracker::OCTALYSER))
+		SetVolumeAdd(0);
 
 	// Delayed note waits for the delay tick
 	if (IsNoteDelay())
@@ -153,6 +155,13 @@ void FModuleChannel_PT::ProcessEffects(FModuleState* pState)
 	{
 		SetPeriodAdd(0);
 		RetrigVoice();
+	}
+
+	// Octalyser resets the period on these ticks
+	if (IsSavedBy(LTracker::OCTALYSER) && Effect != EFFECT_TONE_PORTA && Effect != EFFECT_VOLSLIDE_TONE_PORTA && Effect != EFFECT_E_COMMANDS)
+	{
+		ClearPeriodOverride();
+		SetPeriodAdd(0);
 	}
 
 	if (Effect == 0 && EffectParam == 0)
@@ -326,7 +335,10 @@ uint32 FModuleChannel_PT::GetReplayerFlags(const LTracker Tracker)
 			Flags |= FLAG_ST_SAMPLE_SWAP_LOOP_END;
 			break;
 		case LTracker::OCTALYSER:
-			Flags |= FLAG_PORTA_LIMITS | FLAG_PAULA_LIMITS | FLAG_SAMPLE_OFFSET_ADD;
+			Flags |= FLAG_PORTA_LIMITS | FLAG_TONE_PORTA_DIRECTION | FLAG_NOTE_WITHOUT_INSTRUMENT;
+			Flags |= FLAG_PT_PATTERN_DELAY_RETRIG | FLAG_PT_FINETUNE | FLAG_PT_NOTE_DELAY_INSTRUMENT;
+			Flags |= FLAG_PT_NOTE_DELAY_PERIOD | FLAG_PT_GLISSANDO;
+			Flags |= FLAG_TONE_PORTA_TICK_SPEED | FLAG_VIBRATO_TICK_PARAM;
 			break;
 		case LTracker::DIGITAL_TRACKER:
 			Flags |= FLAG_PT_PATTERN_DELAY_BREAK | FLAG_PT_PATTERN_DELAY_RETRIG | FLAG_PT_FINETUNE;
@@ -410,9 +422,17 @@ int FModuleChannel_PT::HandleNewNote(bool bDelayed)
 		m_bNoteTriggered = true;
 
 		if (IsValidInstrument(m_iLastInstrument))
+		{
 			RetrigVoice();
-		else if (HasSongFlag(FLAG_SAMPLE_SWAP) && m_iLastInstrument != -1)
+
+			// Delayed note ignores the offset in Octalyser
+			if (IsSavedBy(LTracker::OCTALYSER) && !bDelayed)
+				SetTrigPosition(m_SampleStart);
+		}
+		else if ((HasSongFlag(FLAG_SAMPLE_SWAP) || IsSavedBy(LTracker::OCTALYSER)) && m_iLastInstrument != -1)
+		{
 			StopVoice();
+		}
 	}
 
 	return NotePeriod;
@@ -439,7 +459,9 @@ void FModuleChannel_PT::InitEffects(FModuleState* pState, int NotePeriod)
 			break;
 
 		case EFFECT_VOLSLIDE_TONE_PORTA:
-			InitTonePorta(NotePeriod, 0);
+			// Octalyser plays the note without a slide
+			if (!IsSavedBy(LTracker::OCTALYSER))
+				InitTonePorta(NotePeriod, 0);
 			break;
 
 		case EFFECT_VIBRATO:
@@ -460,6 +482,8 @@ void FModuleChannel_PT::InitEffects(FModuleState* pState, int NotePeriod)
 		case EFFECT_SAMPLE_OFFSET:
 			if (HasSongFlag(FLAG_SAMPLE_OFFSET_ADD))
 				DoSampleOffsetAdd(int32(EffectParam) << 8);
+			else if (IsSavedBy(LTracker::OCTALYSER))
+				DoOctalyserSampleOffset(int32(EffectParam) << 8);
 			else
 				DoSampleOffset(int32(EffectParam) << 8);
 			break;
@@ -501,7 +525,11 @@ void FModuleChannel_PT::InitEffects(FModuleState* pState, int NotePeriod)
 					break;
 
 				case EFFECT_E_PATTERN_REPEAT:
-					DoPatternRepeat(pState, EffectParamY);
+					// Octalyser shares the loop between the channels
+					if (IsSavedBy(LTracker::OCTALYSER))
+						m_pSequencer->DoSharedPatternLoop(EffectParamY);
+					else
+						DoPatternRepeat(pState, EffectParamY);
 					break;
 
 				case EFFECT_E_SET_TREMOLO_CTRL:
@@ -613,6 +641,18 @@ int FModuleChannel_PT::ComputeArpeggioPeriod(int nNotes) const
 
 		return PT_ARPEGGIO_OVERFLOW[iStep - nNotesPT - 1];
 	}
+	else if (IsSavedBy(LTracker::OCTALYSER))
+	{
+		// Octalyser reads one note too far for each finetune
+		const int iLast = 16 * nNotesPT - 1;
+		const auto GetTablePeriod = [&](int i) { return int(FModuleUtil::MOD_PERIOD_TABLE[i / nNotesPT][NOTE_PT_MIN + i % nNotesPT]); };
+
+		int iNoteOT = FineTune * (nNotesPT + 1);
+		while (iNoteOT < iLast && GetPeriod() < GetTablePeriod(iNoteOT))
+			iNoteOT++;
+
+		return GetTablePeriod(FMin(iNoteOT + nNotes, iLast));
+	}
 	else
 	{
 		int iNote = 0;
@@ -637,7 +677,7 @@ void FModuleChannel_PT::ResetInstrument(bool bTrigger)
 
 	if (!bTrigger && HasSongFlag(FLAG_SAMPLE_SWAP | FLAG_ST_SAMPLE_SWAP_LOOP_END))
 		SwapSample();
-	else if (!IsValidInstrument(m_iLastInstrument))
+	else if (!IsValidInstrument(m_iLastInstrument) && (bTrigger || !IsSavedBy(LTracker::OCTALYSER)))
 		StopVoice();
 }
 
@@ -766,7 +806,8 @@ void FModuleChannel_PT::InitTonePorta(int NotePeriod, uint8 Speed)
 {
 	if (NotePeriod)
 	{
-		m_TonePortaPeriod = NotePeriod & 0xFFFF;
+		// Octalyser ignores the finetune
+		m_TonePortaPeriod = (IsSavedBy(LTracker::OCTALYSER) ? ComputeNotePeriod(m_Note.m_NoteNumber, 0) : NotePeriod) & 0xFFFF;
 
 		if (HasSongFlag(FLAG_TONE_PORTA_DIRECTION))
 		{
@@ -1046,6 +1087,25 @@ void FModuleChannel_PT::DoSampleOffsetAdd(int SampleOffset)
 }
 
 // ----------------------------------------------------------------
+// Function:	DoOctalyserSampleOffset
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleChannel_PT::DoOctalyserSampleOffset(int SampleOffset)
+{
+	if (SampleOffset)
+		m_SampleOffset = SampleOffset;
+
+	// Offset past the end is ignored
+	if (GetActiveSample() != nullptr && m_SampleOffset < GetSamplePlayEnd(*GetActiveSample()))
+	{
+		AddSampleOffset();
+
+		if (m_Note.m_NoteNumber != -1)
+			SetTrigPosition(m_SampleOffset);
+	}
+}
+
+// ----------------------------------------------------------------
 // Function:	AddSampleOffset
 // Description:	N/A
 // ----------------------------------------------------------------
@@ -1142,8 +1202,7 @@ void FModuleChannel_PT::UpdateInvertLoop()
 bool FModuleChannel_PT::IsTonePortamento() const
 {
 	const int c = m_Note.m_Effect;
-
-	return c == EFFECT_TONE_PORTA || c == EFFECT_VOLSLIDE_TONE_PORTA;
+	return c == EFFECT_TONE_PORTA || (c == EFFECT_VOLSLIDE_TONE_PORTA && !IsSavedBy(LTracker::OCTALYSER));
 }
 
 // ----------------------------------------------------------------
@@ -1163,7 +1222,7 @@ bool FModuleChannel_PT::IsPeriodKept() const
 {
 	if (IsNoteDelay())
 		return true;
-	if (IsSavedBy(LTracker::CHIPTRACKER))
+	if (IsSavedBy(LTracker::CHIPTRACKER) || IsSavedBy(LTracker::OCTALYSER))
 		return m_Note.m_NoteNumber == -1 || IsTonePortamento();
 	if (m_Note.m_NoteNumber != -1)
 		return false;

@@ -179,6 +179,8 @@ private:
 	void DoSampleOffset(int SampleOffset);
 	// Add the offset to the sample start on every 9xx row
 	void DoSampleOffsetAdd(int SampleOffset);
+	// Set the sample offset and move the start of later notes
+	void DoOctalyserSampleOffset(int SampleOffset);
 	// Move the sample start by the offset
 	void AddSampleOffset();
 	// Start voice at the sample start moved by 9xx
