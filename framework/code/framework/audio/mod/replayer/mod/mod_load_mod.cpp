@@ -871,7 +871,7 @@ static FModuleNote MOD_ConvertNote(const uint8 aData[4], uint16 Index, const FMo
 // ----------------------------------------------------------------
 static bool MOD_ConvertChipTrackerNote(const uint8 aData[4], uint16 Index, int Transpose, FModuleNote& rNote)
 {
-	// Note byte is twice the note index or 0xA8 for no note and the effect byte holds only the effect
+	// Note byte is twice the note index or 0xA8 for no note
 	const bool bNote = aData[0] != 0xA8;
 	if ((bNote && (aData[0] < 0x18 || aData[0] > 0x9E || (aData[0] & 1) != 0)) || aData[1] > 31 || (aData[2] & 0xF0) != 0)
 	{
@@ -879,15 +879,24 @@ static bool MOD_ConvertChipTrackerNote(const uint8 aData[4], uint16 Index, int T
 		return false;
 	}
 
-	// 0x48 is C-1 and the transposed note stays in the 3 octaves of Protracker
+	// Calculate note number where 0x48 is C-1
 	const int NoteNumber = (aData[0] - 0x48) / 2 + Transpose + FModuleChannel_PT::NOTE_PT_MIN;
 
-	rNote.m_NoteNumber = bNote ? int8(FClamp(NoteNumber, FModuleChannel_PT::NOTE_PT_MIN, FModuleChannel_PT::NOTE_PT_MAX)) : int8(-1);
+	// Notes after B-3 play period 0
+	const int MaxNoteNumber = FModuleChannel_PT::NOTE_PT_MAX + 3;
+	rNote.m_NoteNumber = bNote ? int8(FClamp(NoteNumber, 0, MaxNoteNumber)) : int8(-1);
 	rNote.m_iInstrument = aData[1] - 1;
 	rNote.m_Effect = aData[2];
 	rNote.m_EffectParam = aData[3];
 	rNote.m_VolumeColumn = 0;
 	rNote.m_Index = Index;
+
+	// ChipTracker has no effects 5 to 9
+	if (rNote.m_Effect >= 0x5 && rNote.m_Effect <= 0x9)
+	{
+		rNote.m_Effect = 0;
+		rNote.m_EffectParam = 0;
+	}
 
 	return true;
 }

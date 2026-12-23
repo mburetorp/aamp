@@ -249,8 +249,8 @@ void FModuleChannel_PT::ProcessEffects(FModuleState* pState)
 			break;
 
 		default:
-			// PT sets the period back on the ticks after tick 0 for effects without their own period
-			SetPeriodAdd(0);
+			if (!IsSavedBy(LTracker::CHIPTRACKER))
+				SetPeriodAdd(0);
 			break;
 	}
 }
@@ -317,7 +317,9 @@ uint32 FModuleChannel_PT::GetReplayerFlags(const LTracker Tracker)
 			Flags |= FLAG_TONE_PORTA_TICK_SPEED | FLAG_VIBRATO_TICK_PARAM;
 			break;
 		case LTracker::CHIPTRACKER:
-			Flags |= FLAG_PORTA_LIMITS | FLAG_PAULA_LIMITS | FLAG_SAMPLE_OFFSET_ADD;
+			Flags |= FLAG_PAULA_LIMITS | FLAG_TONE_PORTA_DIRECTION;
+			Flags |= FLAG_NOTE_WITHOUT_INSTRUMENT | FLAG_SAMPLE_SWAP | FLAG_DEFERRED_LOOP_ALL;
+			Flags |= FLAG_TONE_PORTA_TICK_SPEED | FLAG_VIBRATO_TICK_PARAM;
 			break;
 		case LTracker::SOUNDTRACKER:
 			Flags |= FLAG_PORTA_LIMITS | FLAG_PAULA_LIMITS | FLAG_SAMPLE_OFFSET_ADD;
@@ -387,6 +389,7 @@ int FModuleChannel_PT::HandleNewNote(bool bDelayed)
 {
 	// Period & Sample
 	const int NotePeriod = ComputeNotePeriod(m_Note.m_NoteNumber, GetFineTune());
+	m_ArpeggioNote = m_Note.m_NoteNumber;
 
 	if (!IsTonePortamento())
 	{
@@ -568,6 +571,10 @@ int FModuleChannel_PT::ComputeFinalPeriod() const
 // ----------------------------------------------------------------
 int FModuleChannel_PT::ComputeNotePeriod(int Note, int FineTune) const
 {
+	// ChipTracker plays period 0 above B-3
+	if (IsSavedBy(LTracker::CHIPTRACKER) && Note > NOTE_PT_MAX)
+		return PAULA_PERIOD_ZERO;
+
 	if (IsSavedBy(LTracker::PROTRACKER))
 		Note = FMax(Note, NOTE_PT_MIN);
 
@@ -702,6 +709,10 @@ void FModuleChannel_PT::DoPortaUp(int Speed)
 		const int Period = (GetPeriod() - Speed) & 0xFFFF;
 		SetPortaPeriod((Period & 0xF000) | FMax(Period & 0xFFF, PORTA_PERIOD_MIN));
 	}
+	else if (IsSavedBy(LTracker::CHIPTRACKER))
+	{
+		SetPeriod(FMax((GetPeriod() - Speed) & 0xFFFF, PORTA_PERIOD_MIN));
+	}
 	else if (HasSongFlag(FLAG_PORTA_LIMITS) && GetPeriod() >= PORTA_PERIOD_MIN)
 	{
 		SetPeriod(FMax(GetPeriod() - Speed, PORTA_PERIOD_MIN));
@@ -728,6 +739,13 @@ void FModuleChannel_PT::DoPortaDown(int Speed)
 	{
 		const int Period = (GetPeriod() + Speed) & 0xFFFF;
 		SetPortaPeriod((Period & 0xF000) | FMin(Period & 0xFFF, PORTA_PERIOD_MAX));
+	}
+	else if (IsSavedBy(LTracker::CHIPTRACKER))
+	{
+		// Limit starts with the next slide
+		const int Period = (GetPeriod() + Speed) & 0xFFFF;
+		SetPeriod(int16(Period - PORTA_PERIOD_MAX) >= 0 ? (Period & 0xF000) | PORTA_PERIOD_MAX : Period);
+		SetPeriodAdd(Period - GetPeriod());
 	}
 	else if (HasSongFlag(FLAG_PORTA_LIMITS) && GetPeriod() <= PORTA_PERIOD_MAX)
 	{
@@ -845,6 +863,18 @@ void FModuleChannel_PT::DoArpeggio(int Tick)
 	const int Note0 = m_Note.GetEffectParamX();
 	const int Note1 = m_Note.GetEffectParamY();
 
+	if (IsSavedBy(LTracker::CHIPTRACKER))
+	{
+		// Every third tick keeps the last note
+		if (Tick % 3 != 0 && m_ArpeggioNote != -1)
+		{
+			SetPeriod(ComputeNotePeriod(m_ArpeggioNote + (Tick % 3 == 1 ? Note0 : Note1), GetFineTune()));
+			SetPeriodAdd(0);
+		}
+
+		return;
+	}
+
 	switch (Tick % 3)
 	{
 		case 0:
@@ -867,10 +897,13 @@ void FModuleChannel_PT::DoArpeggio(int Tick)
 // ----------------------------------------------------------------
 void FModuleChannel_PT::InitVibrato(uint8 Speed, uint8 Depth)
 {
-	if (Speed)
+	// ChipTracker keeps the last speed and depth only when both are 0
+	const bool bSetBoth = IsSavedBy(LTracker::CHIPTRACKER) && (Speed || Depth);
+
+	if (Speed || bSetBoth)
 		m_VibratoSpeed = Speed;
 
-	if (Depth)
+	if (Depth || bSetBoth)
 		m_VibratoDepth = Depth;
 }
 
@@ -1130,6 +1163,8 @@ bool FModuleChannel_PT::IsPeriodKept() const
 {
 	if (IsNoteDelay())
 		return true;
+	if (IsSavedBy(LTracker::CHIPTRACKER))
+		return m_Note.m_NoteNumber == -1 || IsTonePortamento();
 	if (m_Note.m_NoteNumber != -1)
 		return false;
 
@@ -1165,7 +1200,7 @@ bool FModuleChannel_PT::IsLoopDeferred(const FModuleSample* pSample) const
 // ----------------------------------------------------------------
 int32 FModuleChannel_PT::GetTonePortaPeriod() const
 {
-	return HasSongFlag(FLAG_PORTA_WRAP) ? int16(GetPeriod()) : GetPeriod();
+	return HasSongFlag(FLAG_PORTA_WRAP) || IsSavedBy(LTracker::CHIPTRACKER) ? int16(GetPeriod()) : GetPeriod();
 }
 
 // ----------------------------------------------------------------

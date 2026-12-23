@@ -223,6 +223,7 @@ private:
 	int32 m_PatternRepeatStart = 0;
 	int32 m_PatternRepeatCount = -1;
 	int32 m_TonePortaPeriod = 0;
+	int32 m_ArpeggioNote = -1;							// Last note or tone portamento target, -1 for none
 	int32 m_iInvertSample = -1;							// Song sample that EFx inverts, -1 for none
 	int32 m_InvertPosition = 0;							// Last position EFx inverted
 	uint8 m_TonePortaSpeed = 0;
