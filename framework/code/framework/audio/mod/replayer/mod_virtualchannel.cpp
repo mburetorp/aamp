@@ -39,7 +39,7 @@ void FModuleVirtualChannel::RetrigVoice()
 {
 	// New note starts on the sustain loop again
 	m_MixerChanges |= F_MOD_MIXERCHANGE_RETRIG;
-	m_MixerChanges &= ~(F_MOD_MIXERCHANGE_STOP | F_MOD_MIXERCHANGE_RESUME | F_MOD_MIXERCHANGE_RELEASE_SUSTAIN_LOOP | F_MOD_MIXERCHANGE_DIRECTION | F_MOD_MIXERCHANGE_POSITION);
+	m_MixerChanges &= ~(F_MOD_MIXERCHANGE_STOP | F_MOD_MIXERCHANGE_RESUME | F_MOD_MIXERCHANGE_RELEASE_SUSTAIN_LOOP | F_MOD_MIXERCHANGE_DIRECTION | F_MOD_MIXERCHANGE_POSITION | F_MOD_MIXERCHANGE_SWAP_SAMPLE);
 	m_bPlaying = true;
 	m_bBackwards = false;
 }
@@ -56,7 +56,7 @@ void FModuleVirtualChannel::StopVoice()
 		m_bPlaying = false;
 	}
 
-	m_MixerChanges &= ~(F_MOD_MIXERCHANGE_RETRIG | F_MOD_MIXERCHANGE_RESUME);
+	m_MixerChanges &= ~(F_MOD_MIXERCHANGE_RETRIG | F_MOD_MIXERCHANGE_RESUME | F_MOD_MIXERCHANGE_SWAP_SAMPLE);
 }
 
 // ----------------------------------------------------------------
@@ -71,6 +71,18 @@ void FModuleVirtualChannel::ResumeVoice()
 		m_MixerChanges &= ~(F_MOD_MIXERCHANGE_STOP | F_MOD_MIXERCHANGE_RETRIG);
 		m_bPlaying = true;
 	}
+}
+
+// ----------------------------------------------------------------
+// Function:	QueueSampleSwap
+// Description:	Stopped channel plays again when the loop starts
+// ----------------------------------------------------------------
+void FModuleVirtualChannel::QueueSampleSwap()
+{
+	if (m_pSample != nullptr && m_pSample->m_Waveform.GetLoopMode() != FModuleWaveform::LLoopMode::NONE)
+		m_bPlaying = true;
+
+	m_MixerChanges |= F_MOD_MIXERCHANGE_SWAP_SAMPLE;
 }
 
 // ----------------------------------------------------------------
@@ -135,15 +147,22 @@ void FModuleVirtualChannel::ApplyMixerChanges(FModuleFrame& rFrame)
 		F_ASSERT(!(m_MixerChanges & F_MOD_MIXERCHANGE_STOP));
 
 		rFrame.m_Events.PushBack(FModuleEvent(FModuleEvent::SAMPLE, m_iChannel, m_iVirtualChannel, m_iActiveInstrument, m_iActiveSample));
-		rFrame.m_Events.PushBack(FModuleEvent(FModuleEvent::START, m_iChannel, m_iVirtualChannel, m_TrigPosition, 0));
+		rFrame.m_Events.PushBack(FModuleEvent(FModuleEvent::START, m_iChannel, m_iVirtualChannel, m_TrigPosition, m_bTrigDeferLoop ? 1 : 0));
 
 		m_TrigPosition = 0;
+		m_bTrigDeferLoop = false;
 	}
 
 	// Instrument or sample change of a playing voice
 	else if (m_MixerChanges & F_MOD_MIXERCHANGE_SAMPLE && m_pInstrument != nullptr)
 	{
 		rFrame.m_Events.PushBack(FModuleEvent(FModuleEvent::SAMPLE, m_iChannel, m_iVirtualChannel, m_iActiveInstrument, m_iActiveSample));
+	}
+
+	// Queued sample swap
+	else if (m_MixerChanges & F_MOD_MIXERCHANGE_SWAP_SAMPLE)
+	{
+		rFrame.m_Events.PushBack(FModuleEvent(FModuleEvent::SWAP_SAMPLE, m_iChannel, m_iVirtualChannel, m_iActiveInstrument, m_iActiveSample));
 	}
 
 	// Position and direction, after a retrig so that they apply to the new note

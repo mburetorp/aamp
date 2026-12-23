@@ -25,7 +25,7 @@ struct FModuleEvent
 	enum LType
 	{
 		SAMPLE,							// Set sample. Parameter0 = Instrument, Parameter1 = Sample
-		START,							// Start voice. Parameter0 = Sample offset
+		START,							// Start voice. Parameter0 = Sample offset, Parameter1 = 1 to defer loop
 		STOP,							// Stop voice. No parameters
 		RESUME,							// Resume voice. No parameters
 		RELEASE_SUSTAIN_LOOP,			// Leave the sustain loop of the voice. No parameters
@@ -34,6 +34,7 @@ struct FModuleEvent
 		RESONANT_FILTER,				// Resonant filter change. Parameter0 = Cutoff (0 - 32385) or -1 for off, Parameter1 = Resonance (0 - 127)
 		DIRECTION,						// Play direction change of the voice at the current position. Parameter0 = 1 for backwards, 0 for forwards
 		POSITION,						// Position change of a playing voice. Parameter0 = Sample offset
+		SWAP_SAMPLE,					// Continue in the loop of a sample when the current loop or sample ends. Parameter0 = Instrument or -1 for none, Parameter1 = Sample
 		INVERT_SAMPLE_DATA,				// Invert sample value. Parameter0 = Sample index, Parameter1 = Sample data index
 	};
 

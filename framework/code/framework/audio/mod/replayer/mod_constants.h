@@ -37,6 +37,7 @@ enum
 	F_MOD_MIXERCHANGE_DIRECTION					= F_BIT(8),		// Playing voice turned around at the current position
 	F_MOD_MIXERCHANGE_POSITION					= F_BIT(9),		// Playing voice moved to another position
 	F_MOD_MIXERCHANGE_PANNING					= F_BIT(10),
+	F_MOD_MIXERCHANGE_SWAP_SAMPLE				= F_BIT(11),	// Continue in the loop of the active sample when the current loop or sample ends
 };
 
 // Loop mode

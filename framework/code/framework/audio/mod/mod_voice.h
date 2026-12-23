@@ -30,7 +30,6 @@ public:
 	void SetBackwards(bool bBackwards);
 	// Move a playing voice to a sample offset
 	void SetPosition(uint SampleOffset);
-
 	// Set mute
 	void SetMute(bool bMute) { m_bMute = bMute; }
 	// Set volume
@@ -46,6 +45,10 @@ public:
 	// Set resample interpolation (thread-safe)
 	void SetInterpolation(bool bInterpolation);
 
+	// Continue in the loop of another waveform when the current loop or sample ends, returns false if not playing
+	bool QueueWaveformLoop(const FModuleWaveform* pWaveform);
+	// Play to waveform end and queue a loop of the same waveform
+	void DeferLoop();
 	// Replace waveform with one with the same length and properties
 	void ReplaceWaveform(const FModuleWaveform* pOld, const FModuleWaveform* pNew);
 	// Copy RMS from other voice
@@ -66,15 +69,21 @@ private:
 	void SetStartLoop();
 	// Set the loop to play
 	void SetLoop(FModuleWaveform::LLoopMode, uint LoopStart, uint LoopEnd);
-	// Select the mix loop for the active flags
+	// Switch to the queued waveform
+	void ApplyWaveformSwap();
+
+	// Returns the mix flags for the current state
+	uint32 ComputeMixFlags(float32 TargetVolumeL, float32 TargetVolumeR) const;
+	// Select the mix loop for the active flags, returns the frames left unmixed
 	template <uint32 TMixFlags, uint32 TFlag>
-	void MixSelect(uint32 MixFlags, const FAudioMixInfo&, float32 OuterVolume, float32 TargetVolumeL, float32 TargetVolumeR);
-	// Mix with the loop specialized for the mix flags and loop mode
+	uint32 MixSelect(uint32 MixFlags, const FAudioMixInfo&, float32 OuterVolume, float32 TargetVolumeL, float32 TargetVolumeR);
+	// Mix with the loop specialized for the mix flags and loop mode, returns the frames left unmixed
 	template <uint32 TMixFlags, FModuleWaveform::LLoopMode TLoopMode>
-	void MixFrames(const FAudioMixInfo&, float32 OuterVolume, float32 TargetVolumeL, float32 TargetVolumeR);
+	uint32 MixFrames(const FAudioMixInfo&, float32 OuterVolume, float32 TargetVolumeL, float32 TargetVolumeR);
 
 private:
 	FModuleWaveform const* m_pWaveform = nullptr;
+	FModuleWaveform const* m_pSwapWaveform = nullptr;
 	sint64 m_Position = 0;
 	sint64 m_ResumePosition = -1;
 	sint64 m_WaveformEnd = 0;

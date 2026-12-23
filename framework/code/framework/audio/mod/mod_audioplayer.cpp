@@ -364,6 +364,36 @@ void FModuleAudioPlayer::Start(const FModuleSong* pModule)
 }
 
 // ----------------------------------------------------------------
+// Function:	StartVoice
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleAudioPlayer::StartVoice(LVirtualChannelInfo& rVirtualChannelInfo, const FModuleWaveform& Waveform, const uint SampleOffset)
+{
+	// Toggle voice index
+	rVirtualChannelInfo.m_iVoice ^= 1;
+
+	// Get new voice
+	FModuleVoice* pNewVoice = &m_VoiceGroup->GetVoice(rVirtualChannelInfo.m_iVoice);
+
+	// Stop previous voice
+	if (rVirtualChannelInfo.m_pVoice)
+	{
+		pNewVoice->CopyRMS(*rVirtualChannelInfo.m_pVoice);
+		rVirtualChannelInfo.m_pVoice->Stop();
+	}
+
+	// Set parameters and start voice
+	pNewVoice->SetVolume(rVirtualChannelInfo.m_aVoiceVolume[0], rVirtualChannelInfo.m_aVoiceVolume[1]);
+	pNewVoice->SetDownmix(m_bMono);
+	pNewVoice->SetWaveform(&Waveform);
+	pNewVoice->SetSampleRate(rVirtualChannelInfo.m_SampleRate);
+	pNewVoice->SetResonantFilter(rVirtualChannelInfo.m_FilterCutoff, rVirtualChannelInfo.m_FilterResonance);
+	pNewVoice->Start(SampleOffset);
+
+	rVirtualChannelInfo.m_pVoice = pNewVoice;
+}
+
+// ----------------------------------------------------------------
 // Function:	ResetVirtualChannels
 // Description:	N/A
 // ----------------------------------------------------------------
@@ -525,28 +555,10 @@ void FModuleAudioPlayer::RenderFrame(uint64 SampleClock, bool bSeek)
 				// Reset age
 				rVirtualChannelInfo.m_NoteAge = -1;
 
-				// Toggle voice index
-				rVirtualChannelInfo.m_iVoice ^= 1;
+				StartVoice(rVirtualChannelInfo, GetPlayedWaveform(Sample.m_Waveform), uint(Event.m_Parameter0));
 
-				// Get new voice
-				FModuleVoice* pNewVoice = &m_VoiceGroup->GetVoice(rVirtualChannelInfo.m_iVoice);
-
-				// Stop previous voice
-				if (rVirtualChannelInfo.m_pVoice)
-				{
-					pNewVoice->CopyRMS(*rVirtualChannelInfo.m_pVoice);
-					rVirtualChannelInfo.m_pVoice->Stop();
-				}
-
-				// Set parameters and start voice
-				pNewVoice->SetVolume(rVirtualChannelInfo.m_aVoiceVolume[0], rVirtualChannelInfo.m_aVoiceVolume[1]);
-				pNewVoice->SetDownmix(m_bMono);
-				pNewVoice->SetWaveform(&GetPlayedWaveform(Sample.m_Waveform));
-				pNewVoice->SetSampleRate(rVirtualChannelInfo.m_SampleRate);
-				pNewVoice->SetResonantFilter(rVirtualChannelInfo.m_FilterCutoff, rVirtualChannelInfo.m_FilterResonance);
-				pNewVoice->Start(Event.m_Parameter0);
-
-				rVirtualChannelInfo.m_pVoice = pNewVoice;
+				if (Event.m_Parameter1 != 0)
+					rVirtualChannelInfo.m_pVoice->DeferLoop();
 				break;
 			}
 			case FModuleEvent::STOP:
@@ -616,6 +628,21 @@ void FModuleAudioPlayer::RenderFrame(uint64 SampleClock, bool bSeek)
 			{
 				if (rVirtualChannelInfo.m_pVoice)
 					rVirtualChannelInfo.m_pVoice->SetPosition(uint(Event.m_Parameter0));
+				break;
+			}
+			case FModuleEvent::SWAP_SAMPLE:
+			{
+				const FModuleWaveform* pWaveform = nullptr;
+				if (Event.m_Parameter0 != -1)
+				{
+					const FModuleWaveform& Waveform = GetPlayedWaveform(pSong->GetInstrument(Event.m_Parameter0).GetSample(Event.m_Parameter1).m_Waveform);
+					if (Waveform.GetLoopMode() != FModuleWaveform::LLoopMode::NONE)
+						pWaveform = &Waveform;
+				}
+
+				const bool bSwapped = rVirtualChannelInfo.m_pVoice != nullptr && rVirtualChannelInfo.m_pVoice->QueueWaveformLoop(pWaveform);
+				if (!bSwapped && pWaveform != nullptr)
+					StartVoice(rVirtualChannelInfo, *pWaveform, pWaveform->GetLoopStart());
 				break;
 			}
 			case FModuleEvent::INVERT_SAMPLE_DATA:

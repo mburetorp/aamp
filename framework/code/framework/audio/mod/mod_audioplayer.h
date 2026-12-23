@@ -112,6 +112,8 @@ private:
 
 	// Start module
 	void Start(const FModuleSong*);
+	// Start a waveform on the next voice of a virtual channel
+	void StartVoice(LVirtualChannelInfo&, const FModuleWaveform&, uint SampleOffset);
 	// Initialize virtual channels
 	void ResetVirtualChannels();
 	// Initialize voices and voice group

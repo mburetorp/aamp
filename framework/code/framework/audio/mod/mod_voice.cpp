@@ -25,6 +25,7 @@ enum FModuleVoiceFlags
 	F_MOD_VOICE_FLAG_CAN_RESUME				= F_BIT(3), // Was stopped and can be resumed
 	F_MOD_VOICE_FLAG_LOOPED					= F_BIT(4), // Has passed the loop end at least once
 	F_MOD_VOICE_FLAG_BACKWARDS				= F_BIT(5), // Plays backwards without a ping-pong loop
+	F_MOD_VOICE_FLAG_SWAP_WAVEFORM			= F_BIT(6), // Swap waveform when the current loop or sample ends
 };
 
 // Mix flags
@@ -205,6 +206,13 @@ F_INLINE static void StepLoopForward(int64& rPosition, uint8& rFlags, const int6
 
 	if (rPosition >= LoopEnd) [[unlikely]]
 	{
+		// Stop at the loop end to switch waveform
+		if (rFlags & F_MOD_VOICE_FLAG_SWAP_WAVEFORM)
+		{
+			rFlags &= ~F_MOD_VOICE_FLAG_PLAYING;
+			return;
+		}
+
 		rPosition -= LoopEnd - LoopStart;
 		// Speed above the loop length wraps more than once
 		if (rPosition >= LoopEnd) [[unlikely]]
@@ -378,6 +386,9 @@ bool FModuleVoice::Start(uint SampleOffset)
 // ----------------------------------------------------------------
 bool FModuleVoice::Stop()
 {
+	// Drop the queued waveform on stop
+	m_Flags &= ~F_MOD_VOICE_FLAG_SWAP_WAVEFORM;
+
 	if (m_Flags & F_MOD_VOICE_FLAG_PLAYING)
 	{
 		m_ResumeFlags = m_Flags;
@@ -485,6 +496,35 @@ void FModuleVoice::SetInterpolation(bool bInterpolation)
 }
 
 // ----------------------------------------------------------------
+// Function:	QueueWaveformLoop
+// Description:	N/A
+// ----------------------------------------------------------------
+bool FModuleVoice::QueueWaveformLoop(const FModuleWaveform* pWaveform)
+{
+	F_ASSERT(pWaveform == nullptr || pWaveform->GetLoopMode() != FModuleWaveform::LLoopMode::NONE);
+
+	if ((m_Flags & F_MOD_VOICE_FLAG_PLAYING) == 0 || (m_Flags & F_MOD_VOICE_FLAG_STOPPING) != 0)
+		return false;
+
+	F_ASSERT((m_Flags & F_MOD_VOICE_FLAG_BACKWARDS) == 0 && m_LoopMode != FModuleWaveform::LLoopMode::BIDIRECTIONAL);
+
+	m_pSwapWaveform = pWaveform;
+	m_Flags |= F_MOD_VOICE_FLAG_SWAP_WAVEFORM;
+
+	return true;
+}
+
+// ----------------------------------------------------------------
+// Function:	DeferLoop
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleVoice::DeferLoop()
+{
+	if (m_LoopMode == FModuleWaveform::LLoopMode::FORWARD && m_LoopEnd < m_WaveformEnd && QueueWaveformLoop(m_pWaveform))
+		SetLoop(FModuleWaveform::LLoopMode::NONE, 0, 0);
+}
+
+// ----------------------------------------------------------------
 // Function:	ReplaceWaveform
 // Description:	N/A
 // ----------------------------------------------------------------
@@ -494,6 +534,8 @@ void FModuleVoice::ReplaceWaveform(const FModuleWaveform* pOld, const FModuleWav
 
 	if (m_pWaveform == pOld)
 		m_pWaveform = pNew;
+	if (m_pSwapWaveform == pOld)
+		m_pSwapWaveform = pNew;
 }
 
 // ----------------------------------------------------------------
@@ -543,17 +585,23 @@ void FModuleVoice::Mix(const FAudioMixInfo& MixInfo, float32 OuterVolume)
 	const float32 TargetVolumeL = bStopping ? 0.0f : m_aVolume[0];
 	const float32 TargetVolumeR = bStopping ? 0.0f : m_aVolume[1];
 
-	uint32 MixFlags = 0;
-	if (m_pWaveform->IsStereo())
-		MixFlags |= F_MOD_VOICE_MIX_STEREO;
-	if (m_bInterpolation.load(std::memory_order_relaxed))
-		MixFlags |= F_MOD_VOICE_MIX_CUBIC;
-	if (m_FilterCutoff >= 0)
-		MixFlags |= F_MOD_VOICE_MIX_FILTER;
-	if (m_aCurrentVolume[0] != TargetVolumeL || m_aCurrentVolume[1] != TargetVolumeR)
-		MixFlags |= F_MOD_VOICE_MIX_RAMP;
+	const uint32 nFramesLeft = MixSelect<0, F_MOD_VOICE_MIX_STEREO>(ComputeMixFlags(TargetVolumeL, TargetVolumeR), MixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
 
-	MixSelect<0, F_MOD_VOICE_MIX_STEREO>(MixFlags, MixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
+	// Mix the rest of the buffer from the queued waveform
+	if ((m_Flags & (F_MOD_VOICE_FLAG_PLAYING | F_MOD_VOICE_FLAG_SWAP_WAVEFORM)) == F_MOD_VOICE_FLAG_SWAP_WAVEFORM)
+	{
+		ApplyWaveformSwap();
+
+		if ((m_Flags & F_MOD_VOICE_FLAG_PLAYING) != 0 && nFramesLeft > 0)
+		{
+			FAudioMixInfo SwapMixInfo = MixInfo;
+			SwapMixInfo.m_pBuffer += (MixInfo.m_nFrames - nFramesLeft) * MixInfo.m_nChannels;
+			SwapMixInfo.m_nFrames = nFramesLeft;
+			SwapMixInfo.m_nSamples = nFramesLeft * MixInfo.m_nChannels;
+
+			MixSelect<0, F_MOD_VOICE_MIX_STEREO>(ComputeMixFlags(TargetVolumeL, TargetVolumeR), SwapMixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
+		}
+	}
 }
 
 // ----------------------------------------------------------------
@@ -580,34 +628,77 @@ void FModuleVoice::SetLoop(FModuleWaveform::LLoopMode LoopMode, uint LoopStart, 
 }
 
 // ----------------------------------------------------------------
+// Function:	ApplyWaveformSwap
+// Description:	N/A
+// ----------------------------------------------------------------
+void FModuleVoice::ApplyWaveformSwap()
+{
+	m_Flags &= ~F_MOD_VOICE_FLAG_SWAP_WAVEFORM;
+
+	if (m_pSwapWaveform != nullptr)
+	{
+		const int64 PlayEnd = m_LoopMode == FModuleWaveform::LLoopMode::NONE ? m_WaveformEnd : m_LoopEnd;
+		const int64 Overshoot = FMax(m_Position - PlayEnd, int64(0));
+
+		m_pWaveform = m_pSwapWaveform;
+		m_pSwapWaveform = nullptr;
+		m_WaveformEnd = int64(m_pWaveform->GetNumSamples()) << F_AUDIO_MIXER_FRACTION_BITS;
+
+		SetLoop(m_pWaveform->GetLoopMode(), m_pWaveform->GetLoopStart(), m_pWaveform->GetLoopEnd());
+
+		// Speed above the loop length wraps more than once
+		m_Position = m_LoopStart + Overshoot % (m_LoopEnd - m_LoopStart);
+		m_Flags |= F_MOD_VOICE_FLAG_PLAYING | F_MOD_VOICE_FLAG_LOOPED;
+	}
+}
+
+// ----------------------------------------------------------------
+// Function:	ComputeMixFlags
+// Description:	N/A
+// ----------------------------------------------------------------
+uint32 FModuleVoice::ComputeMixFlags(const float32 TargetVolumeL, const float32 TargetVolumeR) const
+{
+	uint32 MixFlags = 0;
+	if (m_pWaveform->IsStereo())
+		MixFlags |= F_MOD_VOICE_MIX_STEREO;
+	if (m_bInterpolation.load(std::memory_order_relaxed))
+		MixFlags |= F_MOD_VOICE_MIX_CUBIC;
+	if (m_FilterCutoff >= 0)
+		MixFlags |= F_MOD_VOICE_MIX_FILTER;
+	if (m_aCurrentVolume[0] != TargetVolumeL || m_aCurrentVolume[1] != TargetVolumeR)
+		MixFlags |= F_MOD_VOICE_MIX_RAMP;
+
+	return MixFlags;
+}
+
+// ----------------------------------------------------------------
 // Function:	MixSelect
 // Description:	Select the mixer for the active flags and loop mode
 // ----------------------------------------------------------------
 template <uint32 TMixFlags, uint32 TFlag>
-F_INLINE void FModuleVoice::MixSelect(const uint32 MixFlags, const FAudioMixInfo& MixInfo, const float32 OuterVolume, const float32 TargetVolumeL, const float32 TargetVolumeR)
+F_INLINE uint32 FModuleVoice::MixSelect(const uint32 MixFlags, const FAudioMixInfo& MixInfo, const float32 OuterVolume, const float32 TargetVolumeL, const float32 TargetVolumeR)
 {
 	if constexpr (TFlag == F_MOD_VOICE_MIX_END)
 	{
 		switch (m_LoopMode)
 		{
 			case FModuleWaveform::LLoopMode::NONE:
-				MixFrames<TMixFlags, FModuleWaveform::LLoopMode::NONE>(MixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
-				break;
+				return MixFrames<TMixFlags, FModuleWaveform::LLoopMode::NONE>(MixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
 			case FModuleWaveform::LLoopMode::FORWARD:
-				MixFrames<TMixFlags, FModuleWaveform::LLoopMode::FORWARD>(MixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
-				break;
+				return MixFrames<TMixFlags, FModuleWaveform::LLoopMode::FORWARD>(MixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
 			case FModuleWaveform::LLoopMode::BIDIRECTIONAL:
-				MixFrames<TMixFlags, FModuleWaveform::LLoopMode::BIDIRECTIONAL>(MixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
-				break;
+				return MixFrames<TMixFlags, FModuleWaveform::LLoopMode::BIDIRECTIONAL>(MixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
 		}
+
+		return 0;
 	}
 	else if (MixFlags & TFlag)
 	{
-		MixSelect<TMixFlags | TFlag, TFlag << 1>(MixFlags, MixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
+		return MixSelect<TMixFlags | TFlag, TFlag << 1>(MixFlags, MixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
 	}
 	else
 	{
-		MixSelect<TMixFlags, TFlag << 1>(MixFlags, MixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
+		return MixSelect<TMixFlags, TFlag << 1>(MixFlags, MixInfo, OuterVolume, TargetVolumeL, TargetVolumeR);
 	}
 }
 
@@ -616,7 +707,7 @@ F_INLINE void FModuleVoice::MixSelect(const uint32 MixFlags, const FAudioMixInfo
 // Description:	N/A
 // ----------------------------------------------------------------
 template <uint32 TMixFlags, FModuleWaveform::LLoopMode TLoopMode>
-void FModuleVoice::MixFrames(const FAudioMixInfo& MixInfo, const float32 OuterVolume, const float32 TargetVolumeL, const float32 TargetVolumeR)
+uint32 FModuleVoice::MixFrames(const FAudioMixInfo& MixInfo, const float32 OuterVolume, const float32 TargetVolumeL, const float32 TargetVolumeR)
 {
 	constexpr bool bStereo = (TMixFlags & F_MOD_VOICE_MIX_STEREO) != 0;
 	constexpr bool bCubic = (TMixFlags & F_MOD_VOICE_MIX_CUBIC) != 0;
@@ -628,12 +719,10 @@ void FModuleVoice::MixFrames(const FAudioMixInfo& MixInfo, const float32 OuterVo
 	const int64 WaveformEnd = m_WaveformEnd;
 	const int64 LoopStart = m_LoopStart;
 	const int64 LoopEnd = m_LoopEnd;
+	const int64 Speed = m_Speed;
 	const int iLoopStart = int(m_LoopStart >> F_AUDIO_MIXER_FRACTION_BITS);
 	const int iLoopEnd = int(m_LoopEnd >> F_AUDIO_MIXER_FRACTION_BITS);
-	const int64 Speed = m_Speed;
 	const float32 RampSpeed = MOD_VOICE_RAMP_SPEED * MixInfo.m_SampleRateRcp;
-
-	// Downmixed stereo waveform plays the average of the waveform channels on both sides
 	const float32 StereoDirect = m_bDownmix ? 0.5f : 1.0f;
 	const float32 StereoCross = m_bDownmix ? 0.5f : 0.0f;
 
@@ -643,7 +732,7 @@ void FModuleVoice::MixFrames(const FAudioMixInfo& MixInfo, const float32 OuterVo
 	if constexpr (bFilter)
 		ComputeResonantFilter(m_FilterCutoff, m_FilterResonance, MixInfo.m_SampleRate, FilterGain, FilterFeedback0, FilterFeedback1);
 
-	auto nFrames = MixInfo.m_nFrames;
+	uint32 nFrames = MixInfo.m_nFrames;
 	auto pBuffer = MixInfo.m_pBuffer;
 	float32 CurrentVolumeL = m_aCurrentVolume[0];
 	float32 CurrentVolumeR = m_aCurrentVolume[1];
@@ -655,7 +744,7 @@ void FModuleVoice::MixFrames(const FAudioMixInfo& MixInfo, const float32 OuterVo
 	int64 Position = m_Position;
 	uint8 Flags = m_Flags;
 
-	while ((Flags & F_MOD_VOICE_FLAG_PLAYING) && nFrames--)
+	for (; (Flags & F_MOD_VOICE_FLAG_PLAYING) && nFrames > 0; nFrames--)
 	{
 		float32 Sample = SampleWaveform<bCubic, TLoopMode>(pWaveformData, Position, Flags, iLoopStart, iLoopEnd);
 		float32 SampleR = 0.0f;
@@ -703,4 +792,6 @@ void FModuleVoice::MixFrames(const FAudioMixInfo& MixInfo, const float32 OuterVo
 	m_aFilterHistory[3] = FilterHistory3;
 	m_Position = Position;
 	m_Flags = Flags;
+
+	return nFrames;
 }

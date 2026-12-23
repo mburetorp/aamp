@@ -38,6 +38,8 @@ public:
 	void ResumeVoice();
 	// Leave the sustain loop of the voice
 	void ReleaseSustainLoop() { m_MixerChanges |= F_MOD_MIXERCHANGE_RELEASE_SUSTAIN_LOOP; }
+	// Continue in the loop of the active sample when the current loop or sample ends
+	void QueueSampleSwap();
 	// Turn the voice around at the current position
 	void SetBackwards(bool);
 	// Move a playing voice to a sample position
@@ -65,6 +67,8 @@ public:
 	void SetResonantFilter(int Cutoff, int Resonance);
 	// Set sample position to use when restarting voice
 	void SetTrigPosition(int Position) { m_TrigPosition = Position; }
+	// Set whether the loop waits for the sample end
+	void SetTrigDeferLoop(bool bDefer) { m_bTrigDeferLoop = bDefer; }
 	// Set active instrument and sample
 	void SetActiveInstrumentSample(int iInstrument, int iSample);
 	// Set active instrument and sample from note number
@@ -141,5 +145,6 @@ private:
 	uint8 m_FilterResonance = 0;						// Resonant filter resonance (0 - 127)
 	bool m_bMuted = false;								// Channel is muted
 	bool m_bPlaying = false;							// Channel is playing
+	bool m_bTrigDeferLoop = false;						// Loop waits for the sample end
 	bool m_bBackwards = false;							// Voice plays backwards
 };
