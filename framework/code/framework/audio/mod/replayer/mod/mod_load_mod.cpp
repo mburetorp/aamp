@@ -446,6 +446,23 @@ static bool MOD_HasNonPTPeriods(FReader& rStream, int nPatterns)
 }
 
 // ----------------------------------------------------------------
+// Function:	MOD_GetLoopStart
+// Description:	Returns the loop start in samples and corrects for
+//				loop start stored as bytes rather than words
+// ----------------------------------------------------------------
+static int MOD_GetLoopStart(const MOD_Sample& Sample, bool bLoopStartInBytes)
+{
+	const int Length = Sample.m_Length * 2;
+	const int LoopStart = Sample.m_LoopStart * 2;
+	const int LoopLength = Sample.m_LoopLength * 2;
+
+	// Loop only fits in the sample if the loop start is in bytes
+	const bool bStoredAsBytes = LoopLength > 2 && LoopStart + LoopLength > Length && LoopStart / 2 + LoopLength <= Length;
+
+	return bLoopStartInBytes || bStoredAsBytes ? LoopStart / 2 : LoopStart;
+}
+
+// ----------------------------------------------------------------
 // Function:	MOD_LoadSample
 // Description:	N/A
 // ----------------------------------------------------------------
@@ -501,7 +518,7 @@ static bool MOD_LoadSample(FReader& rStream, FModuleInstrument& rInstrument, FAr
 	rSample.m_FineTune		= bSoundTracker ? 0 : MODSample.m_FineTune & 0xF;
 	rSample.m_Volume		= MODSample.m_Volume;
 	rSample.m_Panning		= 128;
-	rSample.m_LoopStart		= bLoopStartInBytes ? MODSample.m_LoopStart : MODSample.m_LoopStart * 2;
+	rSample.m_LoopStart		= MOD_GetLoopStart(MODSample, bLoopStartInBytes);
 	rSample.m_LoopEnd		= rSample.m_LoopStart + MODSample.m_LoopLength * 2;
 	rSample.m_nSamples		= MODSample.m_Length * 2;
 	rSample.m_RelativeNote	= 0;
