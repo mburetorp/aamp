@@ -406,7 +406,7 @@ int FGpuTexture::GetFormatBytesPerPixel(FGpuTextureFormat Format)
 		case F_GPU_TEXTURE_FORMAT_RGBA32I:			return 16;
 		case F_GPU_TEXTURE_FORMAT_Z16:				return 2;
 		case F_GPU_TEXTURE_FORMAT_Z24:				return 3;
-		case F_GPU_TEXTURE_FORMAT_Z32:				return 4;
+		case F_GPU_TEXTURE_FORMAT_Z32F:				return 4;
 		case F_GPU_TEXTURE_FORMAT_Z24_S8:			return 4;
 		case F_GPU_TEXTURE_FORMAT_Z32F_S8:			return 8;
 	}

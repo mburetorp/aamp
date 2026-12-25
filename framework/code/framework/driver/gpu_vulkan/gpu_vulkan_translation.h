@@ -71,7 +71,7 @@ namespace FGpuTranslation_Vulkan
 				return VK_FORMAT_D16_UNORM;
 			case F_GPU_TEXTURE_FORMAT_Z24:
 				return VK_FORMAT_X8_D24_UNORM_PACK32;
-			case F_GPU_TEXTURE_FORMAT_Z32:
+			case F_GPU_TEXTURE_FORMAT_Z32F:
 				return VK_FORMAT_D32_SFLOAT;
 			case F_GPU_TEXTURE_FORMAT_Z24_S8:
 				return VK_FORMAT_D24_UNORM_S8_UINT;

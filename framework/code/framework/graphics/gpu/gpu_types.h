@@ -119,7 +119,7 @@ enum FGpuTextureFormat
 
 	F_GPU_TEXTURE_FORMAT_Z16 				= F_GPU_TEXTURE_BIT_ZFMT,			// 16-bit depth
 	F_GPU_TEXTURE_FORMAT_Z24,													// 24-bit depth
-	F_GPU_TEXTURE_FORMAT_Z32,													// 32-bit float depth
+	F_GPU_TEXTURE_FORMAT_Z32F,													// 32-bit float depth
 	F_GPU_TEXTURE_FORMAT_Z24_S8,												// 24-bit depth + 8-bit stencil
 	F_GPU_TEXTURE_FORMAT_Z32F_S8,												// 32-bit float depth + 8-bit stencil
 };
