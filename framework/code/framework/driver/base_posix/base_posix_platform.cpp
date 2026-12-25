@@ -15,6 +15,8 @@
 #if defined F_PLATFORM_FREEBSD
 #	include <libutil.h>
 #	include <sys/user.h>
+#elif defined F_PLATFORM_MACOS
+#	include <mach/mach.h>
 #endif
 #include <framework/base/system/system.h>
 #include <framework/base/container/path.h>
@@ -110,6 +112,20 @@ static int GetPrivateMemoryUsageKB()
 
 	std::free(pEntries);
 	return int(nPrivatePages * PageSize / 1024);
+}
+#elif defined F_PLATFORM_MACOS
+// ----------------------------------------------------------------
+// Function:	GetPrivateMemoryUsageKB
+// Description:	N/A
+// ----------------------------------------------------------------
+static int GetPrivateMemoryUsageKB()
+{
+	task_vm_info_data_t Info{};
+	mach_msg_type_number_t nInfo = TASK_VM_INFO_COUNT;
+	if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&Info), &nInfo) != KERN_SUCCESS)
+		return -1;
+
+	return int(Info.phys_footprint / 1024);
 }
 #endif
 

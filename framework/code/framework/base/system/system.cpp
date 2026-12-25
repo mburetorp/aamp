@@ -39,6 +39,10 @@ F_ASSERT_STATIC(sizeof(float64) == 8);
 // Constant initialized so a signal arriving before dynamic initialization still has a valid flag to write
 static constinit std::atomic<bool> g_bBreakRequested = false;
 
+// Application identity set by F_APPLICATION_IDENTITY
+static constinit const char* g_pApplicationOrganization = nullptr;
+static constinit const char* g_pApplicationName = nullptr;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 // ----------------------------------------------------------------
@@ -48,12 +52,10 @@ static constinit std::atomic<bool> g_bBreakRequested = false;
 FApplicationIdentity::FApplicationIdentity(const char* pOrganization, const char* pName)
 {
 	F_ASSERT(pOrganization != nullptr && pName != nullptr && pName[0] != '\0');
+	F_ASSERT_MSG(g_pApplicationName == nullptr, "F_APPLICATION_IDENTITY is used more than once");
 
-	FSystemInfo& rSystemInfo = const_cast<FSystemInfo&>(FSystem::GetInstance().GetInfo());
-	F_ASSERT_MSG(rSystemInfo.m_ApplicationName.IsEmpty(), "F_APPLICATION_IDENTITY is used more than once");
-
-	rSystemInfo.m_ApplicationOrganization = pOrganization;
-	rSystemInfo.m_ApplicationName = pName;
+	g_pApplicationOrganization = pOrganization;
+	g_pApplicationName = pName;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -268,6 +270,13 @@ int main(int nArgs, const char** ppArgs)
 	FSystemInfo& rSystemInfo = const_cast<FSystemInfo&>(FSystem::GetInstance().GetInfo());
 	rSystemInfo.m_ExeDirectoryPath = FPath::ConstructFilename(ppArgs[0]).GetDirectories();
 
+	// Set application identity
+	if (g_pApplicationName != nullptr)
+	{
+		rSystemInfo.m_ApplicationOrganization = g_pApplicationOrganization;
+		rSystemInfo.m_ApplicationName = g_pApplicationName;
+	}
+
 	// Set platform string
 #if defined F_PLATFORM_WINDOWS
 	rSystemInfo.m_PlatformString += "Windows";
@@ -275,6 +284,8 @@ int main(int nArgs, const char** ppArgs)
 	rSystemInfo.m_PlatformString += "Linux";
 #elif defined F_PLATFORM_FREEBSD
 	rSystemInfo.m_PlatformString += "FreeBSD";
+#elif defined F_PLATFORM_MACOS
+	rSystemInfo.m_PlatformString += "macOS";
 #else
 	F_BREAKPOINT;
 #endif

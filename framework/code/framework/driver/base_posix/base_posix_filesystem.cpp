@@ -247,7 +247,7 @@ bool FFileSystem::GetFileInfo(const FString& Filename, FFileInfo& rInfo)
 
 	rInfo.m_Type = S_ISDIR(Stat.st_mode) ? FFileInfo::DIRECTORY : FFileInfo::LType::FILE;
 	rInfo.m_Size = rInfo.IsDirectory() ? 0 : fint(Stat.st_size);
-#if defined F_PLATFORM_OSX
+#if defined F_PLATFORM_MACOS
 	rInfo.m_ModifiedTime = uint64(Stat.st_mtimespec.tv_sec) * 1000000000ull + uint64(Stat.st_mtimespec.tv_nsec);
 #else
 	rInfo.m_ModifiedTime = uint64(Stat.st_mtim.tv_sec) * 1000000000ull + uint64(Stat.st_mtim.tv_nsec);
