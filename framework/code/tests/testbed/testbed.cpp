@@ -34,14 +34,14 @@
 
 F_CLASS_LINK(FGpuContext_Stub);
 
-#ifdef F_WITH_GPUDRV_SDL
+#if F_WITH_GPUDRV_SDL
 	F_CLASS_LINK(FGpuContext_SDL);
 #endif
-#ifdef F_WITH_GPUDRV_OPENGL
+#if F_WITH_GPUDRV_OPENGL
 	F_CLASS_LINK(FGpuContext_OpenGL3_SDL);
 	F_CLASS_LINK(FGpuContext_OpenGL4_SDL);
 #endif
-#ifdef F_WITH_GPUDRV_VULKAN
+#if F_WITH_GPUDRV_VULKAN
 	F_CLASS_LINK(FGpuContext_Vulkan);
 #endif
 
@@ -219,7 +219,20 @@ public:
 		F_VERIFY(ShaderCompiler.CompileDirectory("shaders_gl4/", "*.fshader", { FGpuShaderFormat::OPENGL4, FGpuShaderFormat::SPIR_V, FGpuShaderFormat::SPIR_V_SDL }, ShaderBinaries));
 
 		// Create multiple windows with different GPU contexts
-		const char* aGpuContextClassNames[] = { "OpenGL3Drv", "OpenGLDrv", "Share", "SDLGpuDrv", "VulkanDrv", "StubGpuDrv" };
+		const char* aGpuContextClassNames[] = {
+#if F_WITH_GPUDRV_OPENGL
+			"OpenGL3Drv",
+			"OpenGLDrv",
+			"Share",
+#endif
+#if F_WITH_GPUDRV_SDL
+			"SDLGpuDrv",
+#endif
+#if F_WITH_GPUDRV_VULKAN
+			"VulkanDrv",
+#endif
+			"StubGpuDrv",
+		};
 		const int nWindows = m_bStressCreateMode ? F_ARRAY_LENGTH(aGpuContextClassNames) : F_ARRAY_LENGTH(aGpuContextClassNames) - 1;
 		const LDisplayProperties& DisplayProperties = FApplication::GetDisplayProperties(0);
 
@@ -1215,7 +1228,7 @@ public:
 			rInstance.m_SceneFramebuffer = FUniquePtr<FGpuFramebuffer>(new FGpuFramebuffer);
 			rInstance.m_SceneFramebuffer->Create(pWindow->GetGpuContext(), DrawableSize.x, DrawableSize.y);
 			rInstance.m_SceneFramebuffer->AttachTexture(F_GPU_TEXTURE_FORMAT_RGBA8);
-			rInstance.m_SceneFramebuffer->AttachTexture(F_GPU_TEXTURE_FORMAT_Z24);
+			rInstance.m_SceneFramebuffer->AttachTexture(F_GPU_TEXTURE_FORMAT_Z32F);
 		}
 
 		// Dispatch compute to generate indirect draw arguments
