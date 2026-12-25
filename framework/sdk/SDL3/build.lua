@@ -37,6 +37,8 @@ function Unit:Patch(settings, target, config)
 	elseif platform == "linux" then
 		settings.cc.includes:Add("/usr/include/SDL3")
 		settings.link.libs:Add("SDL3")
+	elseif platform == "macosx" then
+		BuildSystem:LinkPkgConfig(settings, "sdl3")
 	end
 
 	settings.cc.defines:Add("F_WITH_SDL3=1")
