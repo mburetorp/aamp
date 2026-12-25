@@ -2,6 +2,10 @@ Unit:Using("../../graphics/gpu")
 Unit:Using("../../../../sdk/SDL3")
 Unit:Using("../../../../sdk/glad")
 
+function Unit:IncludeInTarget(target)
+	return platform ~= "macosx"
+end
+
 function Unit:CheckPrerequisites(checks)
 	checks:AddPkgConfig("gl")
 end
