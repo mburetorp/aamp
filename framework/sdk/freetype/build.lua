@@ -14,6 +14,8 @@ function Unit:Patch(settings, target, config)
 	elseif platform == "linux" then
 		settings.cc.includes:Add("/usr/include/freetype2")
 		settings.link.libs:Add("freetype")
+	elseif platform == "macosx" then
+		BuildSystem:LinkPkgConfig(settings, "freetype2")
 	end
 end
 
