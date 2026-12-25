@@ -101,7 +101,9 @@ bool FGpuContext_OpenGL::Create(FWindow* pWindow, const FGpuContextDesc& Info)
 	m_Capabilities.m_bFramebufferOriginBottomLeft = true;
 
 	glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &m_Capabilities.m_AlignmentConstantBuffer);
-	glGetIntegerv(GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT, &m_Capabilities.m_AlignmentStorageBuffer);
+
+	if (m_Capabilities.m_bSupportsStorageBuffer)
+		glGetIntegerv(GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT, &m_Capabilities.m_AlignmentStorageBuffer);
 
 	// Fill in transforms
 	m_Transforms.m_ShadowBiasTransform = mat4::ConstructTranslation(vec3(0.5f, 0.5f, 0.5f));
