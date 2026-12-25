@@ -27,6 +27,7 @@ BuildSystem = {
 Import("unit.lua")
 Import("config.lua")
 Import("target.lua")
+Import("pkgconfig.lua")
 Import("prerequisites.lua")
 
 -- Import compilers

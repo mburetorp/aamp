@@ -9,22 +9,6 @@ local function ReportFailedCheck(check_type, name, message)
 end
 
 -- -----------------------------------------------------------------
--- Function:	GetPkgConfigTool
--- Description: Find installed tool that can read pkg-config metadata
--- -----------------------------------------------------------------
-local function GetPkgConfigTool()
-	assert(supports_pkg_config)
-
-	for _,tool in ipairs({ "pkg-config", "pkgconf" }) do
-		if os.execute("command -v " .. tool .. " >/dev/null 2>&1") then
-			return tool
-		end
-	end
-
-	ReportFailedCheck("tool", "pkg-config or pkgconf", "Install pkg-config or pkgconf to run checks")
-end
-
--- -----------------------------------------------------------------
 -- Function:	CheckPackageFiles
 -- Description: Check files relative to a pkg-config directory
 -- -----------------------------------------------------------------
@@ -57,7 +41,7 @@ local function CheckPackages(packages)
 		return
 	end
 
-	local tool = GetPkgConfigTool()
+	local tool = BuildSystem:GetPkgConfigTool()
 	local names = table.keys(packages)
 	for _,package in ipairs(names) do
 		if not os.execute(tool .. " --print-errors --exists " .. package) then
