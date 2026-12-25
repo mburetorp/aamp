@@ -8,6 +8,8 @@ function Unit:Patch(settings, target, config)
 	if build_portaudio then
 		self:DefaultPatch(settings, target, config)
 		settings.cc.includes:Add(self.path)
+	elseif platform == "macosx" then
+		BuildSystem:LinkPkgConfig(settings, "portaudio-2.0")
 	else
 		settings.link.libs:Add("portaudio")
 	end
