@@ -1017,25 +1017,7 @@ public:
 #if defined F_CPU_SIMD_SSE
 		return _mm_shuffle_ps(v.m, v.m, _MM_SHUFFLE(i3, i2, i1, i0));
 #elif defined F_CPU_SIMD_NEON
-		// Build byte-index table for vqtbl1q_u8 (each lane is 4 bytes)
-		uint8x16_t idx = vdupq_n_u8(0);
-		idx = vsetq_lane_u8(i0 * 4 + 0, idx, 0);
-		idx = vsetq_lane_u8(i0 * 4 + 1, idx, 1);
-		idx = vsetq_lane_u8(i0 * 4 + 2, idx, 2);
-		idx = vsetq_lane_u8(i0 * 4 + 3, idx, 3);
-		idx = vsetq_lane_u8(i1 * 4 + 0, idx, 4);
-		idx = vsetq_lane_u8(i1 * 4 + 1, idx, 5);
-		idx = vsetq_lane_u8(i1 * 4 + 2, idx, 6);
-		idx = vsetq_lane_u8(i1 * 4 + 3, idx, 7);
-		idx = vsetq_lane_u8(i2 * 4 + 0, idx, 8);
-		idx = vsetq_lane_u8(i2 * 4 + 1, idx, 9);
-		idx = vsetq_lane_u8(i2 * 4 + 2, idx, 10);
-		idx = vsetq_lane_u8(i2 * 4 + 3, idx, 11);
-		idx = vsetq_lane_u8(i3 * 4 + 0, idx, 12);
-		idx = vsetq_lane_u8(i3 * 4 + 1, idx, 13);
-		idx = vsetq_lane_u8(i3 * 4 + 2, idx, 14);
-		idx = vsetq_lane_u8(i3 * 4 + 3, idx, 15);
-		return vreinterpretq_f32_u8(vqtbl1q_u8(vreinterpretq_u8_f32(v.m), idx));
+		return __builtin_shufflevector(v.m, v.m, i0, i1, i2, i3);
 #else
 		return v128(v.u.f32[i0], v.u.f32[i1], v.u.f32[i2], v.u.f32[i3]);
 #endif
@@ -1048,26 +1030,7 @@ public:
 #if defined F_CPU_SIMD_SSE
 		return _mm_shuffle_ps(v0.m, v1.m, _MM_SHUFFLE(i3, i2, i1, i0));
 #elif defined F_CPU_SIMD_NEON
-		// Build byte-index table for vqtbl2q_u8 (lanes 0-3 from v0, lanes 4-7 map to v1 via offset 16)
-		uint8x16_t idx = vdupq_n_u8(0);
-		idx = vsetq_lane_u8(i0 * 4 + 0, idx, 0);
-		idx = vsetq_lane_u8(i0 * 4 + 1, idx, 1);
-		idx = vsetq_lane_u8(i0 * 4 + 2, idx, 2);
-		idx = vsetq_lane_u8(i0 * 4 + 3, idx, 3);
-		idx = vsetq_lane_u8(i1 * 4 + 0, idx, 4);
-		idx = vsetq_lane_u8(i1 * 4 + 1, idx, 5);
-		idx = vsetq_lane_u8(i1 * 4 + 2, idx, 6);
-		idx = vsetq_lane_u8(i1 * 4 + 3, idx, 7);
-		idx = vsetq_lane_u8(16 + i2 * 4 + 0, idx, 8);
-		idx = vsetq_lane_u8(16 + i2 * 4 + 1, idx, 9);
-		idx = vsetq_lane_u8(16 + i2 * 4 + 2, idx, 10);
-		idx = vsetq_lane_u8(16 + i2 * 4 + 3, idx, 11);
-		idx = vsetq_lane_u8(16 + i3 * 4 + 0, idx, 12);
-		idx = vsetq_lane_u8(16 + i3 * 4 + 1, idx, 13);
-		idx = vsetq_lane_u8(16 + i3 * 4 + 2, idx, 14);
-		idx = vsetq_lane_u8(16 + i3 * 4 + 3, idx, 15);
-		const uint8x16x2_t tbl = { vreinterpretq_u8_f32(v0.m), vreinterpretq_u8_f32(v1.m) };
-		return vreinterpretq_f32_u8(vqtbl2q_u8(tbl, idx));
+		return __builtin_shufflevector(v0.m, v1.m, i0, i1, 4 + i2, 4 + i3);
 #else
 		return v128(v0.u.f32[i0], v0.u.f32[i1], v1.u.f32[i2], v1.u.f32[i3]);
 #endif
