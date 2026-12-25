@@ -1,6 +1,10 @@
 Unit:Using("../../graphics/gpu")
 Unit:Using("../../../../sdk/SDL3")
 
+function Unit:IncludeInTarget(target)
+	return platform ~= "macosx"
+end
+
 function Unit:CheckPrerequisites(checks)
 	if family == "windows" then
 		checks:AddEnvVariable("VULKAN_SDK", "Vulkan SDK is not installed")
