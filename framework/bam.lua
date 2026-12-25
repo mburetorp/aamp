@@ -6,6 +6,8 @@ Import("code/buildsystem/buildsystem.lua")
 if family == "windows" then
 	BuildSystem:AddTarget("win", "code/buildsystem/target/target_windows.lua", "", true)
 	BuildSystem:AddTarget("win-clang", "code/buildsystem/target/target_windows.lua", "compiler:clang-cl", false)
+elseif platform == "macosx" then
+	BuildSystem:AddTarget("mac", "code/buildsystem/target/target_mac.lua", "", true)
 elseif family == "unix" then
 	BuildSystem:AddTarget("nix", "code/buildsystem/target/target_nix.lua", "", true)
 else

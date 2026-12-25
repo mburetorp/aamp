@@ -86,7 +86,6 @@ function Target:Execute()
 		self.settings.cc.defines:Add("F_CPU_ENDIAN_LITTLE=1")
 		self.settings.cc.defines:Add("F_CPU_FEATURE_64BIT=1")
 		self.settings.cc.defines:Add("_FILE_OFFSET_BITS=64")
-		self.settings.cc.flags:Add("-march=native") -- not useful for shipping but works in development
 	else
 		error("unsupported architecture '" .. arch .. "'")
 	end
