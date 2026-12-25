@@ -2,7 +2,7 @@ Unit:Using("../../consoleapp")
 Unit:Using("../../input")
 
 function Unit:IncludeInTarget(target)
-	return string.sub(target.name, 1, 3) == "win"
+	return family == "windows"
 end
 
 function Unit:Patch(settings, target, config)
