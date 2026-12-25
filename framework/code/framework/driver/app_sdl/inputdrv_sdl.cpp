@@ -239,8 +239,12 @@ bool FInputDriver_SDL::HandleSDLEvent(const SDL_Event& Event)
 			return true;
 		}
 		case SDL_EVENT_MOUSE_MOTION:
-			m_State->UpdateMouse(MOUSE_DEVICE, Event.motion.windowID, vec2(Event.motion.x, Event.motion.y), vec2(Event.motion.xrel, Event.motion.yrel));
+		{
+			SDL_Window* pSDLWindow = SDL_GetWindowFromID(Event.motion.windowID);
+			const float32 PixelDensity = pSDLWindow != nullptr ? SDL_GetWindowPixelDensity(pSDLWindow) : 1.0f;
+			m_State->UpdateMouse(MOUSE_DEVICE, Event.motion.windowID, vec2(Event.motion.x, Event.motion.y) * PixelDensity, vec2(Event.motion.xrel, Event.motion.yrel));
 			return true;
+		}
 		case SDL_EVENT_MOUSE_WHEEL:
 			if (Event.wheel.y > 0)
 			{

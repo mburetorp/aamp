@@ -435,8 +435,8 @@ void* FWindow_SDL::GetOSHandle()
 {
 #if defined F_PLATFORM_WINDOWS
 	return SDL_GetPointerProperty(SDL_GetWindowProperties(m_pSDLWindow), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
-#elif defined F_PLATFORM_OSX
-	return (__bridge NSWindow*)SDL_GetPointerProperty(SDL_GetWindowProperties(m_pSDLWindow), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
+#elif defined F_PLATFORM_MACOS
+	return SDL_GetPointerProperty(SDL_GetWindowProperties(m_pSDLWindow), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
 #elif defined F_PLATFORM_LINUX || defined F_PLATFORM_FREEBSD
 	if (SDL_strcmp(SDL_GetCurrentVideoDriver(), "x11") == 0)
 	{
@@ -464,7 +464,8 @@ bool FWindow_SDL::Create(const FWindowDesc& Info)
 
 	const FStartupConcealment StartupConcealment = ConfigureStartupConcealment(Info);
 
-	SDL_WindowFlags Flags = 0;
+	// Always render at native resolution
+	SDL_WindowFlags Flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
 
 	// Maximized windows are created hidden so their normal geometry can be captured before showing
 	if (Info.m_bHidden || StartupConcealment.m_bEnabled || Info.m_bMaximized)

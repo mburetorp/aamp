@@ -14,7 +14,7 @@
 	F_CLASS_LINK(FInputDriver_SDL);
 #endif
 
-#ifdef F_PLATFORM_WINDOWS
+#if defined F_PLATFORM_WINDOWS || defined F_PLATFORM_MACOS
 #	define WINDOW_RESIZE_HACK
 #endif
 
