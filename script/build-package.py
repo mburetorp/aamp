@@ -3,8 +3,10 @@ import datetime
 import json
 import os
 import platform
+import plistlib
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -19,19 +21,31 @@ ShaderFormats = "opengl3,spirv"
 VersionHeaderPath = os.path.join(RootPath, "source", "code", "common", "version.h")
 HostSystem = platform.system()
 IsWindows = HostSystem == "Windows"
+IsMac = HostSystem == "Darwin"
 ExeSuffix = ".exe" if IsWindows else ""
 GuiExecutable = "aamp" + ExeSuffix
 # The CLI reads no data, so its package has the executable only
 CliExecutable = "aamp-cli" + ExeSuffix
+# The GUI package has the executable and the data in one directory, except on macOS where both are in an app bundle
+BundlePath = "aamp.app"
+GuiExecutablePath = BundlePath + "/Contents/MacOS/aamp" if IsMac else GuiExecutable
+GuiDataPath = BundlePath + "/Contents/Resources" if IsMac else ""
 PkName = "aamp.pk"
 AddonPath = "addons/"
 ManifestPath = os.path.join(RootPath, "script", "build-package.json")
 
-# Each variant pairs a package directory suffix with extra bam arguments.
-Variants = [
-	("-legacy-cpu", ["option=arch:sse4"]),
-	("", []),
-]
+IsX64 = platform.machine().lower() in ("amd64", "x86_64")
+
+# Each variant pairs a package directory suffix with extra bam arguments. The default macOS build runs on legacy CPUs.
+Variants = [("", [])]
+if not IsMac:
+	Variants.insert(0, ("-legacy-cpu", ["option=arch:sse4"]))
+
+def GetPlatformName():
+	# macOS is the only platform packaged for more than one CPU architecture
+	if IsMac:
+		return "macos-x64" if IsX64 else "macos-arm64"
+	return HostSystem.lower()
 
 def ReadVersion():
 	try:
@@ -269,9 +283,11 @@ def WriteZip(Pathname, Directory, Licenses):
 	with zipfile.ZipFile(Pathname, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as Archive:
 		for Name, SourcePathname in sorted(Files):
 			Archive.write(SourcePathname, Name)
-		Info = zipfile.ZipInfo(LicensesName, date_time=datetime.datetime.now().timetuple()[:6])
-		Info.external_attr = 0o644 << 16
-		Archive.writestr(Info, LicensesText.encode("utf-8"), zipfile.ZIP_DEFLATED, 9)
+		# The app bundle on macOS has the licenses inside
+		if not IsMac:
+			Info = zipfile.ZipInfo(LicensesName, date_time=datetime.datetime.now().timetuple()[:6])
+			Info.external_attr = 0o644 << 16
+			Archive.writestr(Info, LicensesText.encode("utf-8"), zipfile.ZIP_DEFLATED, 9)
 
 def PrintPkDiff(ArchiveName, OldCrcs, NewCrcs):
 	if OldCrcs is None:
@@ -334,41 +350,48 @@ def PublishPackages(Packages):
 def Main():
 	OpenLog()
 	Version = ReadVersion()
-	DefaultDirectory = ".workspace/package/aamp-" + Version
-	DefaultCliDirectory = ".workspace/package/aamp-cli-" + Version
-	Parser = argparse.ArgumentParser(description="Build aamp and aamp-cli in release for default and legacy CPUs (SSE4), package each aamp build with data and add-on packs and the loose files of the manifest as a directory and a zip file with the licenses and each aamp-cli build on its own as a directory")
+	PackageSuffix = Version + "-" + GetPlatformName()
+	DefaultDirectory = ".workspace/package/aamp-" + PackageSuffix
+	DefaultCliDirectory = ".workspace/package/aamp-cli-" + PackageSuffix
+	Parser = argparse.ArgumentParser(description="Build aamp and aamp-cli in release for default and except on macOS legacy CPUs (SSE4), package each aamp build with data and add-on packs and the loose files of the manifest as a directory and a zip file with the licenses and each aamp-cli build on its own as a directory")
 	Parser.add_argument("--out", default=os.path.join(RootPath, DefaultDirectory), help="destination directory of the default aamp build, the legacy CPU build adds -legacy-cpu (default: " + DefaultDirectory + ")")
 	Parser.add_argument("--cli-out", default=os.path.join(RootPath, DefaultCliDirectory), help="destination directory of the default aamp-cli build, the legacy CPU build adds -legacy-cpu (default: " + DefaultCliDirectory + ")")
 	Parser.add_argument("--target", help="target passed to bam (uses bam's default if omitted)")
+	Parser.add_argument("-f", "--force", action="store_true", help="rebuild all files of each aamp and aamp-cli build")
 	Arguments = Parser.parse_args()
 
-	if HostSystem in ("FreeBSD", "Linux") and platform.machine().lower() not in ("amd64", "x86_64"):
+	if HostSystem in ("FreeBSD", "Linux") and not IsX64:
 		sys.exit("error: FreeBSD and Linux packaging requires an x86-64 host")
 
 	Target = Arguments.target
 	print("Target: %s" % ("bam default" if Target is None else Target))
 
 	AddonDirectories, LooseFiles, Excludes, Licenses = ReadManifest()
+	if IsMac:
+		# Users only see one file on macOS, so the add-ons go in the main pack
+		AddonDirectories = {}
 	OutPaths = [os.path.abspath(Arguments.out) + Suffix for Suffix, _ in Variants]
 	CliOutPaths = [os.path.abspath(Arguments.cli_out) + Suffix for Suffix, _ in Variants]
 	ZipPaths = {Pathname: Pathname + ".zip" for Pathname in OutPaths}
 	ValidateOutputPaths(OutPaths + CliOutPaths, list(ZipPaths.values()))
 	for OutPath, CliOutPath in zip(OutPaths, CliOutPaths):
-		ValidateReplacedPackage(OutPath, GuiExecutable)
+		ValidateReplacedPackage(OutPath, GuiExecutablePath)
 		ValidateReplacedPackage(CliOutPath, CliExecutable)
-	OldPacks = {OutPath: ReadPackageCrcs(OutPath) for OutPath in OutPaths}
+	OldPacks = {OutPath: ReadPackageCrcs(os.path.join(OutPath, GuiDataPath)) for OutPath in OutPaths}
 
 	with ExitStack() as Stack:
 		Staged = {Pathname: StagePackage(Pathname, Stack) for Pathname in OutPaths + CliOutPaths}
 		for OutPath, CliOutPath, (_, Options) in zip(OutPaths, CliOutPaths, Variants):
 			print("")
 			print("Building %s and %s" % (OutPath, CliOutPath))
-			BuildExecutables(Target, Staged[OutPath], Staged[CliOutPath], Options)
+			BuildExecutables(Target, Staged[OutPath], Staged[CliOutPath], Options, Arguments.force)
 		BuildShaders(Target, os.path.join(os.path.dirname(Staged[OutPaths[0]]), "tools"))
 
 		Archives = CollectAddonArchives(AddonDirectories, LooseFiles, Excludes)
 		for OutPath in OutPaths:
 			WriteGuiPackage(OutPath, Staged[OutPath], LooseFiles, Archives, OldPacks[OutPath])
+			if IsMac:
+				WriteBundle(os.path.join(Staged[OutPath], BundlePath), Version, Licenses)
 		StagedZips = {}
 		for OutPath, ZipPath in ZipPaths.items():
 			StagedZips[ZipPath] = Staged[OutPath] + ".zip"
@@ -384,31 +407,76 @@ def Main():
 	for ZipPath in ZipPaths.values():
 		print("Zipped %s  %d bytes" % (ZipPath, os.path.getsize(ZipPath)))
 
-def BuildExecutables(Target, GuiPackage, CliPackage, Options):
+def BuildExecutables(Target, GuiPackage, CliPackage, Options, Force):
 	# Both variants share bam's build directory. Copy each build before starting the next.
-	BuildArguments = ["-f", "config=release", "unit=cli,gui", "postcopy=" + GuiPackage] + Options
+	BuildArguments = ["config=release", "unit=cli,gui", "postcopy=" + GuiPackage] + Options
+	if Force:
+		BuildArguments.insert(0, "-f")
 	Run(GetBamCommand(Target) + BuildArguments + GetBamFlags())
 	for Executable in (GuiExecutable, CliExecutable):
 		if not os.path.isfile(os.path.join(GuiPackage, Executable)):
 			sys.exit("error: bam did not produce '%s' in '%s'" % (Executable, GuiPackage))
 	shutil.move(os.path.join(GuiPackage, CliExecutable), os.path.join(CliPackage, CliExecutable))
+	if IsMac:
+		os.makedirs(os.path.join(GuiPackage, os.path.dirname(GuiExecutablePath)))
+		shutil.move(os.path.join(GuiPackage, GuiExecutable), os.path.join(GuiPackage, GuiExecutablePath))
 
 def WriteGuiPackage(OutPath, Package, LooseFiles, Archives, OldPacks):
 	print("")
 	print("Packaging to %s" % OutPath)
-	print("  %-24s%10d bytes" % (GuiExecutable, os.path.getsize(os.path.join(Package, GuiExecutable))))
+	print("  %-24s%10d bytes" % (GuiExecutable, os.path.getsize(os.path.join(Package, GuiExecutablePath))))
 	for Name, SourcePathname, _ in LooseFiles:
-		Pathname = os.path.join(Package, Name)
+		Pathname = os.path.join(Package, GuiDataPath, Name)
 		os.makedirs(os.path.dirname(Pathname), exist_ok=True)
 		shutil.copyfile(SourcePathname, Pathname)
 		print("  %-24s%10d bytes" % (Name, os.path.getsize(Pathname)))
 	for Name, Files in Archives.items():
-		PkPathname = os.path.join(Package, Name)
+		PkPathname = os.path.join(Package, GuiDataPath, Name)
 		os.makedirs(os.path.dirname(PkPathname), exist_ok=True)
 		WritePk(PkPathname, Files)
 		print("  %-24s%10d bytes  (%d files)" % (Name, os.path.getsize(PkPathname), len(Files)))
 		PrintPkDiff(Name, OldPacks.get(Name), ReadPkCrcs(PkPathname))
 	for Name in sorted(set(OldPacks) - set(Archives)):
 		print("  %-24sremoved" % Name)
+
+def ReadIco(Pathname):
+	# Map the size of each image in the icon to the PNG data
+	with open(Pathname, "rb") as File:
+		Data = File.read()
+	Images = {}
+	for Index in range(struct.unpack_from("<H", Data, 4)[0]):
+		Size, Length, Offset = struct.unpack_from("<B7xII", Data, 6 + 16 * Index)
+		# ICO stores a size of 256 as 0
+		Images[Size or 256] = Data[Offset:Offset + Length]
+	return Images
+
+def WriteBundle(Bundle, Version, Licenses):
+	LicensesName, LicensesText = Licenses
+	with open(os.path.join(Bundle, "Contents", "Resources", LicensesName), "w", encoding="utf-8") as File:
+		File.write(LicensesText)
+
+	# An ICNS file can hold the PNG images of the ICO file as they are
+	Images = ReadIco(os.path.join(DataPath, "app", "icon.ico"))
+	Icon = b""
+	for Type, Size in ((b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic08", 256), (b"ic13", 256)):
+		Icon += Type + struct.pack(">I", 8 + len(Images[Size])) + Images[Size]
+	with open(os.path.join(Bundle, "Contents", "Resources", "icon.icns"), "wb") as File:
+		File.write(b"icns" + struct.pack(">I", 8 + len(Icon)) + Icon)
+
+	Info = {
+		"CFBundleExecutable": GuiExecutable,
+		"CFBundleIconFile": "icon.icns",
+		"CFBundleIdentifier": "io.github.mburetorp.aamp",
+		"CFBundleName": "aamp",
+		"CFBundlePackageType": "APPL",
+		"CFBundleShortVersionString": Version[1:],
+		"CFBundleVersion": Version[1:],
+		"NSHighResolutionCapable": True,
+	}
+	with open(os.path.join(Bundle, "Contents", "Info.plist"), "wb") as File:
+		plistlib.dump(Info, File)
+
+	# Ad-hoc signature, which seals the files of the bundle but does not name a developer
+	Run(["codesign", "--force", "--sign", "-", Bundle])
 
 Main()
