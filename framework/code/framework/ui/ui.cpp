@@ -557,6 +557,11 @@ void FUserInterface::Update(FApplication* pApp, const FCanvasRect& Viewport, con
 
 	m_Viewport = Viewport;
 
+	// Update mouse position
+	const ivec2 MousePosition = InputState.GetMousePosition();
+	const bool bMouseMoved = MousePosition != m_MousePosition;
+	m_MousePosition = MousePosition;
+
 	// Set focused widget from pending
 	{
 		FSharedPtr<FWidget> PendingFocusedWidget;
@@ -607,10 +612,8 @@ void FUserInterface::Update(FApplication* pApp, const FCanvasRect& Viewport, con
 			HandleMouseEnterAndLeave(InputState, OldHoveredWidget, NewHoveredWidget);
 		}
 
-		const ivec2 MousePosition = InputState.GetMousePosition();
-		if (MousePosition != m_MousePosition)
+		if (bMouseMoved)
 		{
-			m_MousePosition = MousePosition;
 			m_RequestedCursor = FSystemCursor::DEFAULT;
 
 			// OnDrag and OnDrop
