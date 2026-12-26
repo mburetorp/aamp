@@ -109,6 +109,12 @@ bool FGpuContext_SDL::Create(FWindow* pWindow, const FGpuContextDesc& Info)
 	SDL_SetBooleanProperty(DeviceProperties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN, (ShaderFormats & SDL_GPU_SHADERFORMAT_DXIL) != 0);
 	SDL_SetBooleanProperty(DeviceProperties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, (ShaderFormats & SDL_GPU_SHADERFORMAT_MSL) != 0);
 	SDL_SetBooleanProperty(DeviceProperties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_METALLIB_BOOLEAN, (ShaderFormats & SDL_GPU_SHADERFORMAT_METALLIB) != 0);
+
+#ifdef SDL_PROP_GPU_DEVICE_CREATE_METAL_ALLOW_MACFAMILY1_BOOLEAN
+	// Allow older Metal devices which cannot write to sRGB textures
+	SDL_SetBooleanProperty(DeviceProperties, SDL_PROP_GPU_DEVICE_CREATE_METAL_ALLOW_MACFAMILY1_BOOLEAN, true);
+#endif
+
 	if (DeviceName.IsNonEmpty())
 		SDL_SetStringProperty(DeviceProperties, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, DeviceName.GetPtr());
 
