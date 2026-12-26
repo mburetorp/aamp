@@ -1,0 +1,235 @@
+name: Build
+
+on:
+  push:
+    branches: [main, "dev/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  BAM_COMMIT: 5bcd97390bd653ba8a12109cbc64a23c7d3463cf
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  windows:
+    name: ${{ matrix.name }}
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-msvc, target: win }
+          - { name: windows-clang, target: win-clang }
+    env:
+      VULKAN_VERSION: 1.4.341.1
+      VULKAN_SHA256: bcf2d75aa9556889ab974858666e20b3655b6055a0db704ccb47279ff33b5bfe
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Check that missing prerequisites are found
+        run: if framework/tools/bam.exe target=${{ matrix.target }} check=1 --win-msvc-mode; then exit 1; fi
+      - name: Install Vulkan SDK
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/vulkansdk.exe" "https://sdk.lunarg.com/sdk/download/$VULKAN_VERSION/windows/vulkansdk-windows-X64-$VULKAN_VERSION.exe"
+          echo "$VULKAN_SHA256 *$(cygpath -u "$RUNNER_TEMP")/vulkansdk.exe" | sha256sum -c -
+          "$RUNNER_TEMP/vulkansdk.exe" --accept-licenses --default-answer --confirm-command install
+          echo "VULKAN_SDK=C:\\VulkanSDK\\$VULKAN_VERSION" >> "$GITHUB_ENV"
+      - name: Check prerequisites
+        run: framework/tools/bam.exe target=${{ matrix.target }} check=1 --win-msvc-mode
+      - name: Build
+        run: framework/tools/bam.exe target=${{ matrix.target }} config=debug,release --win-msvc-mode
+      - name: Unit tests in debug
+        run: |
+          .bam/${{ matrix.target }}/debug/exe/unittest.exe --exclude-non-hermetic 2>&1 | tee "$RUNNER_TEMP/unittest.log"
+          ! grep -q "Assertion '" "$RUNNER_TEMP/unittest.log"
+      - name: Unit tests
+        run: .bam/${{ matrix.target }}/release/exe/unittest.exe --exclude-non-hermetic
+
+  macos:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, runner: macos-26, configs: "debug,release" }
+          - { name: macos-x64, runner: macos-15-intel, configs: release }
+    env:
+      SDL_COMMIT: f00dc919ca35b9756316e86c4777392de442f9b2 # 3.4.20
+      FREETYPE_COMMIT: c740f0fda4274d6ffd2e5b64a25b06ef69803a07 # 2.14.3
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { repository: mburetorp/bam, ref: "${{ env.BAM_COMMIT }}", path: .workspace/bam, persist-credentials: false }
+      - name: Build bam
+        run: |
+          (cd .workspace/bam && CC=clang sh make_unix.sh)
+          echo "$PWD/.workspace/bam" >> "$GITHUB_PATH"
+          command -v pkg-config || brew install pkgconf
+      - name: Check that missing prerequisites are found
+        run: if bam check=1; then exit 1; fi
+      - id: deps
+        uses: actions/cache@v6
+        with:
+          path: ~/deps
+          key: deps-${{ matrix.runner }}-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ env.SDL_COMMIT }}-${{ env.FREETYPE_COMMIT }}
+      - name: Build SDL and FreeType
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
+          build() {
+            git init -q "$RUNNER_TEMP/source/$1"
+            git -C "$RUNNER_TEMP/source/$1" fetch -q --depth 1 "https://github.com/$2.git" "$3"
+            git -C "$RUNNER_TEMP/source/$1" checkout -q FETCH_HEAD
+            cmake -S "$RUNNER_TEMP/source/$1" -B "$RUNNER_TEMP/build/$1" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/deps" -DCMAKE_INSTALL_LIBDIR=lib "${@:4}"
+            cmake --build "$RUNNER_TEMP/build/$1" --parallel "$(sysctl -n hw.ncpu)"
+            cmake --install "$RUNNER_TEMP/build/$1"
+          }
+          build sdl libsdl-org/SDL "$SDL_COMMIT" -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF
+          build freetype freetype/freetype "$FREETYPE_COMMIT" -DBUILD_SHARED_LIBS=OFF -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_PNG=ON -DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BROTLI=ON
+      - name: Install packages
+        run: |
+          echo "PKG_CONFIG_PATH=$HOME/deps/lib/pkgconfig" >> "$GITHUB_ENV"
+          brew install -q portaudio
+      - name: Check prerequisites
+        run: bam check=1
+      - name: Build
+        run: bam config=${{ matrix.configs }}
+      - name: Unit tests in debug
+        if: contains(matrix.configs, 'debug')
+        run: |
+          .bam/mac/debug/exe/unittest --exclude-non-hermetic 2>&1 | tee "$RUNNER_TEMP/unittest.log"
+          ! grep -q "Assertion '" "$RUNNER_TEMP/unittest.log"
+      - name: Unit tests
+        run: .bam/mac/release/exe/unittest --exclude-non-hermetic
+      - name: Build release zip
+        run: python3 script/build-package.py
+      - name: Check that the release only needs libraries of macOS
+        run: |
+          otool -L .workspace/package/aamp-*/aamp.app/Contents/MacOS/aamp .workspace/package/aamp-cli-*/aamp-cli | tee "$RUNNER_TEMP/libraries.txt"
+          ! grep -E '^[[:space:]]' "$RUNNER_TEMP/libraries.txt" | grep -vE '^[[:space:]]+(/usr/lib/|/System/Library/)'
+      - name: Upload app for the universal zip
+        uses: actions/upload-artifact@v7
+        with: { name: "${{ matrix.name }}", path: ".workspace/package/aamp-*.zip", retention-days: 1, if-no-files-found: error }
+
+  macos-universal:
+    name: macos-universal
+    needs: macos
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { pattern: "macos-*", merge-multiple: true }
+      - name: Merge the apps
+        run: |
+          ARM64_ZIP=$(ls aamp-*-macos-arm64.zip)
+          unzip -q "$ARM64_ZIP" -d arm64
+          unzip -q aamp-*-macos-x64.zip -d x64
+          EXE=aamp.app/Contents/MacOS/aamp
+          lipo -create "arm64/$EXE" "x64/$EXE" -output aamp
+          mv aamp "arm64/$EXE"
+          lipo "arm64/$EXE" -verify_arch x86_64 arm64
+          codesign --force --sign - arm64/aamp.app
+          cd arm64
+          zip -qr "../${ARM64_ZIP/arm64/universal}" aamp.app
+      - name: Upload release zip
+        uses: actions/upload-artifact@v7
+        with: { path: "aamp-*-macos-universal.zip", archive: false, if-no-files-found: error }
+
+  macos-start:
+    name: ${{ matrix.name }}
+    needs: macos-universal
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-start-arm64, runner: macos-26 }
+          - { name: macos-start-x64, runner: macos-15-intel }
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { pattern: "aamp-*-macos-universal.zip", merge-multiple: true, skip-decompress: true }
+      - name: Start the app from the zip
+        run: |
+          unzip -q aamp-*-macos-universal.zip -d "$RUNNER_TEMP/app"
+          codesign --verify --deep --strict "$RUNNER_TEMP/app/aamp.app"
+          open -W "$RUNNER_TEMP/app/aamp.app" --args --smoke-test=5 --smoke-test-screenshot="$RUNNER_TEMP/aamp.png"
+          cat ~/Library/Application\ Support/aamp/aamp.log
+          test -s "$RUNNER_TEMP/aamp.png"
+          ! grep -F "[ERROR]" ~/Library/Application\ Support/aamp/aamp.log
+
+  linux:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64-gcc, runner: ubuntu-26.04, compiler: gcc }
+          - { name: linux-x64-clang, runner: ubuntu-26.04, compiler: clang }
+          - { name: linux-arm64-gcc, runner: ubuntu-26.04-arm, compiler: gcc }
+    env:
+      CC: ${{ matrix.compiler }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { repository: mburetorp/bam, ref: "${{ env.BAM_COMMIT }}", path: .workspace/bam, persist-credentials: false }
+      - name: Build bam
+        run: |
+          (cd .workspace/bam && sh make_unix.sh)
+          echo "$PWD/.workspace/bam" >> "$GITHUB_PATH"
+      - name: Check that missing prerequisites are found
+        run: if bam check=1; then exit 1; fi
+      - name: Install packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -q -y pkgconf libsdl3-dev libfreetype-dev libgl-dev libvulkan-dev portaudio19-dev
+      - name: Check prerequisites
+        run: bam check=1
+      - name: Build
+        run: bam config=debug,release
+      - name: Unit tests in debug
+        run: |
+          .bam/nix/debug/exe/unittest --exclude-non-hermetic 2>&1 | tee "$RUNNER_TEMP/unittest.log"
+          ! grep -q "Assertion '" "$RUNNER_TEMP/unittest.log"
+      - name: Unit tests
+        run: .bam/nix/release/exe/unittest --exclude-non-hermetic
+
+  # GitHub has no FreeBSD images so this runs in a Linux virtual machine
+  freebsd:
+    name: freebsd-x64
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { repository: mburetorp/bam, ref: "${{ env.BAM_COMMIT }}", path: .workspace/bam, persist-credentials: false }
+      - name: Build and unit tests
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1
+        with:
+          release: "15.2"
+          usesh: true
+          prepare: pkg install -y pkgconf
+          run: |
+            set -eo pipefail
+            (cd .workspace/bam && sh make_unix.sh)
+            export PATH="$PWD/.workspace/bam:$PATH"
+            if bam check=1; then exit 1; fi
+            pkg install -y sdl3 freetype2 libglvnd mesa-libs vulkan-headers vulkan-loader portaudio
+            bam check=1
+            bam config=debug,release
+            .bam/nix/debug/exe/unittest --exclude-non-hermetic 2>&1 | tee .workspace/unittest.log
+            ! grep -q "Assertion '" .workspace/unittest.log || exit 1
+            .bam/nix/release/exe/unittest --exclude-non-hermetic
