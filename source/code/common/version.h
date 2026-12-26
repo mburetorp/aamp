@@ -7,7 +7,7 @@
 #pragma once
 
 #define A_VERSION_MAJOR 3
-#define A_VERSION_MINOR 0
+#define A_VERSION_MINOR 1
 #define A_VERSION_PATCH 0
 
 // Resource compiler includes this file without base.h
