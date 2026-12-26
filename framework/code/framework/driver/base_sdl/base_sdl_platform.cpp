@@ -7,6 +7,8 @@
 #include <SDL3/SDL.h>
 #include <framework/base/system/system.h>
 #include <framework/base/container/path.h>
+#include <framework/base/container/stringtools.h>
+#include <framework/base/platform/filesystem.h>
 
 // ----------------------------------------------------------------
 // Function:	Initialize
@@ -39,6 +41,13 @@ void FPlatform::Initialize2(FSystemInfo* pSystemInfo)
 {
 	// Retrieve hardware thread count
 	pSystemInfo->m_nHardwareThreads = SDL_GetNumLogicalCPUCores();
+
+#if defined F_PLATFORM_MACOS
+	// Finder starts an app bundle in the root directory instead of the data directory
+	const char* pBasePath = SDL_GetBasePath();
+	if (pBasePath != nullptr && FStringTools::MatchWildcards(pBasePath, "*.app/Contents/Resources/"))
+		FFileSystem::SetCurrentDirectory(pBasePath);
+#endif
 }
 
 // ----------------------------------------------------------------
