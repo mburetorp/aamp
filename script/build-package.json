@@ -11,7 +11,8 @@
 		"name": "LICENCES.md",
 		"sources": [
 			{ "title": "aamp", "file": "LICENSE" },
-			{ "title": "Open Sans", "file": "source/data/font/opensans-license.txt" },
+			{ "file": "doc/license-opensans.md" },
+			{ "file": "doc/license-demosongs.md" },
 			{ "file": "framework/sdk/THIRD-PARTY-NOTICES.md" }
 		]
 	},
