@@ -9,7 +9,7 @@ aamp (An Accurate Module Player) is a portable module player built around custom
 <img src="doc/screenshot1.png" alt="aamp screenshot" width="800">
 </p>
 
-[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20FreeBSD%20%7C%20Linux-blue)]()
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20FreeBSD%20%7C%20Linux-blue)]()
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL%202.0-brightgreen.svg)](LICENSE)
 
 </div>
@@ -33,7 +33,7 @@ aamp (An Accurate Module Player) is a portable module player built around custom
 
 ### Interface and Visuals
 
-- Responsive GUI supporting both OpenGL and Vulkan
+- Responsive GUI supporting OpenGL, Vulkan and Metal
 - Dedicated playlist for favorite songs
 - GUI styles inspired by Fasttracker II, Impulse Tracker and Digitrakker
 - Custom GUI styles with user-defined colors and fonts
@@ -64,7 +64,7 @@ aamp (An Accurate Module Player) is a portable module player built around custom
 
 ## Platforms
 
-Tested on Windows, FreeBSD and Linux.
+Tested on Windows, macOS, FreeBSD and Linux.
 
 ## Building
 
@@ -72,27 +72,30 @@ Tested on Windows, FreeBSD and Linux.
 
 - **Windows:** Visual Studio 2026 and [Vulkan SDK](https://vulkan.lunarg.com/)
 - **FreeBSD and Linux:** Clang or GCC and the development packages for SDL3, FreeType, OpenGL and Vulkan
+- **macOS:** Xcode Command Line Tools, pkg-config, SDL3 and FreeType
 
 ### Build
 
 The build tool is <https://github.com/mburetorp/bam> (fork of <https://github.com/matricks/bam> with bug fixes). Run all commands from the repository root. A Windows binary is included in `framework/tools/bam.exe`. On other platforms, use a system-installed `bam` or compile it from source.
 
 * **Help:** `bam` (or `framework\tools\bam.exe` on Windows)
-* **Check prerequisites:** `bam check=1`
-* **Build release config:** `bam config=release`
+* **Check prerequisites:** `bam check=1 unit=gui`
+* **Build release config:** `bam config=release unit=gui`
 * **Generate editor workspace:** `bam workspace=interactive` or `script\create-workspace.bat`
+
+To build the command-line application use `unit=cli` or `unit=cli,gui` instead.
 
 Build output goes to `.bam/<target>/<config>/exe/`.
 
 ### Package
 
-Build a release package with `script/build-package.py`. Packages are written to `.workspace/package/` by default. Each run builds two variants: default (AVX2) and `-legacy-cpu` (SSE4).
+Build a release package with `script/build-package.py`. Packages are written to `.workspace/package/` by default and are named after the version and platform. On AMD64 architecture each run builds two variants: default (AVX2) and `-legacy-cpu` (SSE4). On macOS there is only one build which is packaged as `aamp.app`.
 
 On Windows, `script\build-package.bat` builds target `win-clang` which requires the Visual Studio LLVM tools. Running the Python script directly allows you to set the target manually, for example `--target win` for the MSVC toolchain or `--target win-clang` for the LLVM toolchain.
 
 ## Repository
 
-The source repository is a Mercurial multi-repository (previously Subversion). The git repo is a flattened monorepo built from the source repo. The history is therefore merged, which can make commit messages look out of context.
+The source repository is a Mercurial multi-repository (previously Subversion). The git repo is a flattened monorepo built from the source repo. The history is therefore merged, which can make commit messages look out of context. Pull requests on GitHub cannot be merged because of this.
 
 ## History
 
@@ -109,3 +112,7 @@ aamp is released under the Mozilla Public License 2.0. See [LICENSE](LICENSE). T
 ## Author
 
 **Marcus Buretorp** - [GitHub](https://github.com/mburetorp), [LinkedIn](https://www.linkedin.com/in/marcus-buretorp-163494b)
+
+## Contributors
+
+**[Retroniks](https://github.com/Retroniks)** - Original macOS port
